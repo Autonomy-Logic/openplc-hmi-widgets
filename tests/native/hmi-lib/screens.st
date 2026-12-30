@@ -876,7 +876,8 @@ FUNCTION_BLOCK PopupScreen EXTENDS HmiScreen
   Pick.Value := PopPick;
 END_FUNCTION_BLOCK
 
-(* Page 19: a diagram with no design size. Its children keep their place and size when one far away appears. *)
+(* Page 19: a diagram with no design size. Its children keep their place and size when one far away appears. A stack
+   in it holds 80 children, each laid out. *)
 FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
   VAR
     Plant : HmiDiagram := (Border := COLOR.Border, AutoSize := TRUE);
@@ -892,8 +893,11 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
     WaveShape : ARRAY[0..19] OF DINT := [120, 150, 140, 130, 160, 170, 180, 130, 200, 170, 220, 130, 240, 170, 260, 130,
       280, 170, 320, 165];
     WaveRoute : ARRAY[0..23] OF DINT;
+    Many : HmiVerticalStack := (X := 40, Y := 300, PrefWidth := 720, PrefHeight := 12, Gap := 1);
+    Dot : ARRAY[0..79] OF HmiRect;
   END_VAR
   METHOD PROTECTED OVERRIDE Build : BOOL
+    VAR i : INT; END_VAR
     Attach(ADR(Plant), 0);
     Attach(ADR(Near), ADR(Plant));
     Attach(ADR(Far), ADR(Plant));
@@ -904,6 +908,11 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
     Connect(ADR(Wave), ADR(A), ADR(B), 0);
     PipeTables(ADR(Wave), ADR(WaveShape), 10, 10, ADR(WaveRoute), 12);
     Connect(ADR(Under), ADR(A), ADR(B), ADR(Wave));
+    Attach(ADR(Many), ADR(Plant));
+    FOR i := 0 TO 79 DO
+      Dot[i].AutoSize := TRUE;
+      Attach(ADR(Dot[i]), ADR(Many));
+    END_FOR;
     Build := TRUE;
   END_METHOD
   Far.Visible := FreeFar;

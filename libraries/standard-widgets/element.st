@@ -92,6 +92,8 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
     (* Size this frame against the scale reference (ScaleWidth, ScaleHeight), per mille: the smaller of the two axes
        that have one. A widget drawn from another reference size may set it after Rescale. *)
     ScaleK : DINT := 1000;
+    (* The next child of the element's container, and its neighbours in the screen's drawing order. *)
+    KidNext, DrawNext, DrawPrev : POINTER TO HmiElement;
   END_VAR
 
   METHOD Right : DINT
@@ -356,6 +358,30 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
   END_METHOD
   METHOD INTERNAL ElementId : DINT
     ElementId := Id;
+  END_METHOD
+  METHOD INTERNAL NextKid : POINTER TO HmiElement
+    NextKid := KidNext;
+  END_METHOD
+  METHOD INTERNAL SetNextKid : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    KidNext := Element;
+    SetNextKid := TRUE;
+  END_METHOD
+  METHOD INTERNAL NextDrawn : POINTER TO HmiElement
+    NextDrawn := DrawNext;
+  END_METHOD
+  METHOD INTERNAL PrevDrawn : POINTER TO HmiElement
+    PrevDrawn := DrawPrev;
+  END_METHOD
+  METHOD INTERNAL SetNextDrawn : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    DrawNext := Element;
+    SetNextDrawn := TRUE;
+  END_METHOD
+  METHOD INTERNAL SetPrevDrawn : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    DrawPrev := Element;
+    SetPrevDrawn := TRUE;
   END_METHOD
   (* Whether the screen draws this element under its container's other children, as pipes under the equipment. *)
   METHOD INTERNAL Underlay : BOOL

@@ -6,11 +6,71 @@ FUNCTION_BLOCK ABSTRACT HmiContainer EXTENDS HmiElement
     {attribute 'hmi_color'}
     Fill : UDINT := COLOR.Transparent;
   END_VAR
+  VAR
+    (* The children in layout order, linked through the elements themselves; N of them. *)
+    FirstKid, LastKid : POINTER TO HmiElement;
+    N : DINT;
+  END_VAR
 
-  (* Takes a child; FALSE when full. *)
+  (* Takes a child as the last one. *)
   METHOD INTERNAL AddChild : BOOL
     VAR_INPUT Child : POINTER TO HmiElement; END_VAR
-    AddChild := FALSE;
+    AddChild := InsertChild(Child, NULL);
+  END_METHOD
+  (* Takes a child before Before, one of the children, or as the last one when Before is NULL. *)
+  METHOD INTERNAL InsertChild : BOOL
+    VAR_INPUT Child, Before : POINTER TO HmiElement; END_VAR
+    VAR c, prev : POINTER TO HmiElement; END_VAR
+    IF Child = 0 THEN
+      RETURN;
+    END_IF;
+    prev := LastKid;
+    IF Before <> 0 THEN
+      prev := NULL;
+      c := FirstKid;
+      WHILE c <> 0 AND c <> Before DO
+        prev := c;
+        c := c^.NextKid();
+      END_WHILE;
+      IF c = 0 THEN
+        RETURN;
+      END_IF;
+    END_IF;
+    Child^.SetNextKid(Before);
+    IF prev = 0 THEN
+      FirstKid := Child;
+    ELSE
+      prev^.SetNextKid(Child);
+    END_IF;
+    IF Before = 0 THEN
+      LastKid := Child;
+    END_IF;
+    N := N + 1;
+    InsertChild := TRUE;
+  END_METHOD
+  (* Lets a child go; FALSE when it is not one. *)
+  METHOD INTERNAL RemoveChild : BOOL
+    VAR_INPUT Child : POINTER TO HmiElement; END_VAR
+    VAR c, prev : POINTER TO HmiElement; END_VAR
+    c := FirstKid;
+    WHILE c <> 0 AND c <> Child DO
+      prev := c;
+      c := c^.NextKid();
+    END_WHILE;
+    IF c = 0 THEN
+      RETURN;
+    END_IF;
+    IF prev = 0 THEN
+      FirstKid := c^.NextKid();
+    ELSE
+      prev^.SetNextKid(c^.NextKid());
+    END_IF;
+    IF LastKid = c THEN
+      LastKid := prev;
+    END_IF;
+    c^.SetNextKid(NULL);
+    N := N - 1;
+    RemoveChild := TRUE;
   END_METHOD
 END_FUNCTION_BLOCK
 
@@ -22,35 +82,25 @@ FUNCTION_BLOCK ABSTRACT HmiStack EXTENDS HmiContainer
     Gap : DINT := 8;
     Padding : DINT := 0;
   END_VAR
-  VAR
-    Kids : ARRAY[0..63] OF POINTER TO HmiElement;
-    N : INT;
-  END_VAR
 
   (* TRUE: children side by side, left to right; FALSE: top to bottom. *)
   METHOD PROTECTED SideBySide : BOOL
     SideBySide := FALSE;
   END_METHOD
-  METHOD INTERNAL OVERRIDE AddChild : BOOL
-    VAR_INPUT Child : POINTER TO HmiElement; END_VAR
-    IF N < 64 THEN
-      Kids[N] := Child;
-      N := N + 1;
-      AddChild := TRUE;
-    END_IF;
-  END_METHOD
-  METHOD INTERNAL VisibleKids : INT
-    VAR i : INT; END_VAR
-    FOR i := 0 TO N - 1 DO
-      IF Kids[i]^.Visible AND NOT Kids[i]^.Floating THEN
+  METHOD INTERNAL VisibleKids : DINT
+    VAR c : POINTER TO HmiElement; END_VAR
+    c := FirstKid;
+    WHILE c <> 0 DO
+      IF c^.Visible AND NOT c^.Floating THEN
         VisibleKids := VisibleKids + 1;
       END_IF;
-    END_FOR;
+      c := c^.NextKid();
+    END_WHILE;
   END_METHOD
   METHOD OVERRIDE Place : BOOL
     VAR_INPUT PX, PY, PW, PH : DINT; END_VAR
     VAR
-      i, pass : INT;
+      pass : DINT;
       horiz, clamped : BOOL;
       main, cross, free, fixedLen, spans, den, avail, sumW, accW, w, share, t, lo, pos, cs, sz : DINT;
       c : POINTER TO HmiElement;
@@ -68,12 +118,12 @@ FUNCTION_BLOCK ABSTRACT HmiStack EXTENDS HmiContainer
       cross := Width - 2 * Padding;
     END_IF;
     IF VisibleKids() > 1 THEN
-      main := main - Gap * INT_TO_DINT(VisibleKids() - 1);
+      main := main - Gap * (VisibleKids() - 1);
     END_IF;
     main := MAX(main, 0);
     (* Children that keep a pixel size first; children with AutoSize share what they leave. *)
-    FOR i := 0 TO N - 1 DO
-      c := Kids[i];
+    c := FirstKid;
+    WHILE c <> 0 DO
       c^.SetLayFixed(NOT c^.Visible OR c^.Floating OR c^.BySpan());
       IF NOT c^.Visible OR c^.Floating THEN
         c^.SetLaySize(0);
@@ -84,42 +134,48 @@ FUNCTION_BLOCK ABSTRACT HmiStack EXTENDS HmiContainer
         c^.SetLaySize(c^.Basis(horiz));
         fixedLen := fixedLen + c^.GetLaySize();
       END_IF;
-    END_FOR;
+      c := c^.NextKid();
+    END_WHILE;
     avail := MAX(main - fixedLen, 0);
     den := MAX(spans, 100);
     accW := 0;
-    FOR i := 0 TO N - 1 DO
-      c := Kids[i];
+    c := FirstKid;
+    WHILE c <> 0 DO
       IF c^.BySpan() THEN
         w := MAX(c^.Span, 0);
         share := LINT_TO_DINT(DINT_TO_LINT(accW + w) * avail / den - DINT_TO_LINT(accW) * avail / den);
         accW := accW + w;
         c^.SetLaySize(c^.Limited(share, c^.MinAlong(horiz), c^.MaxAlong(horiz)));
       END_IF;
-    END_FOR;
+      c := c^.NextKid();
+    END_WHILE;
     (* Pixel-sized children that do not fit shrink in proportion to their size, within their minimum; each pass fixes
        the children that hit it, so at most N + 1 passes. *)
     FOR pass := 0 TO N DO
       free := main;
-      FOR i := 0 TO N - 1 DO
-        free := free - Kids[i]^.GetLaySize();
-      END_FOR;
+      c := FirstKid;
+      WHILE c <> 0 DO
+        free := free - c^.GetLaySize();
+        c := c^.NextKid();
+      END_WHILE;
       IF free >= 0 THEN
         EXIT;
       END_IF;
       sumW := 0;
-      FOR i := 0 TO N - 1 DO
-        IF NOT Kids[i]^.IsLayFixed() THEN
-          sumW := sumW + Kids[i]^.GetLaySize();
+      c := FirstKid;
+      WHILE c <> 0 DO
+        IF NOT c^.IsLayFixed() THEN
+          sumW := sumW + c^.GetLaySize();
         END_IF;
-      END_FOR;
+        c := c^.NextKid();
+      END_WHILE;
       IF sumW = 0 THEN
         EXIT;
       END_IF;
       accW := 0;
       clamped := FALSE;
-      FOR i := 0 TO N - 1 DO
-        c := Kids[i];
+      c := FirstKid;
+      WHILE c <> 0 DO
         sz := c^.GetLaySize();
         c^.SetLayWant(sz);
         IF NOT c^.IsLayFixed() THEN
@@ -139,17 +195,20 @@ FUNCTION_BLOCK ABSTRACT HmiStack EXTENDS HmiContainer
             c^.SetLayWant(t);
           END_IF;
         END_IF;
-      END_FOR;
+        c := c^.NextKid();
+      END_WHILE;
       IF NOT clamped THEN
-        FOR i := 0 TO N - 1 DO
-          Kids[i]^.SetLaySize(Kids[i]^.GetLayWant());
-        END_FOR;
+        c := FirstKid;
+        WHILE c <> 0 DO
+          c^.SetLaySize(c^.GetLayWant());
+          c := c^.NextKid();
+        END_WHILE;
         EXIT;
       END_IF;
     END_FOR;
     pos := Padding;
-    FOR i := 0 TO N - 1 DO
-      c := Kids[i];
+    c := FirstKid;
+    WHILE c <> 0 DO
       c^.SetFrame(FK, FOX, FOY, FClip, FCX, FCY, FCW, FCH, FALSE);
       IF c^.Visible AND NOT c^.Floating THEN
         cs := c^.Limited(cross, c^.MinAlong(NOT horiz), c^.MaxAlong(NOT horiz));
@@ -161,16 +220,17 @@ FUNCTION_BLOCK ABSTRACT HmiStack EXTENDS HmiContainer
         END_IF;
         pos := pos + sz + Gap;
       END_IF;
-    END_FOR;
+      c := c^.NextKid();
+    END_WHILE;
     Place := TRUE;
   END_METHOD
   (* Along the stack: the children's sizes plus gaps; across it: the largest child. *)
   METHOD INTERNAL Natural : DINT
     VAR_INPUT Horizontal : BOOL; END_VAR
-    VAR i : INT; along : BOOL; acc : DINT; c : POINTER TO HmiElement; END_VAR
+    VAR along : BOOL; acc : DINT; c : POINTER TO HmiElement; END_VAR
     along := SideBySide() = Horizontal;
-    FOR i := 0 TO N - 1 DO
-      c := Kids[i];
+    c := FirstKid;
+    WHILE c <> 0 DO
       IF c^.Visible AND NOT c^.Floating THEN
         IF along THEN
           acc := acc + c^.StackBasis(Horizontal);
@@ -178,9 +238,10 @@ FUNCTION_BLOCK ABSTRACT HmiStack EXTENDS HmiContainer
           acc := MAX(acc, c^.StackBasis(Horizontal));
         END_IF;
       END_IF;
-    END_FOR;
+      c := c^.NextKid();
+    END_WHILE;
     IF along AND VisibleKids() > 1 THEN
-      acc := acc + Gap * INT_TO_DINT(VisibleKids() - 1);
+      acc := acc + Gap * (VisibleKids() - 1);
     END_IF;
     (* An empty container keeps room for a drop target. *)
     IF N = 0 THEN
@@ -238,29 +299,20 @@ FUNCTION_BLOCK HmiDiagram EXTENDS HmiContainer
   VAR
     kq16, panX, panY, lastX, lastY, offX, offY, cw, ch, dw, dh : DINT;
     panning : BOOL;
-    Parts : ARRAY[0..255] OF POINTER TO HmiElement;
-    NP : INT;
   END_VAR
 
-  METHOD INTERNAL OVERRIDE AddChild : BOOL
-    VAR_INPUT Child : POINTER TO HmiElement; END_VAR
-    IF NP < 256 THEN
-      Parts[NP] := Child;
-      NP := NP + 1;
-      AddChild := TRUE;
-    END_IF;
-  END_METHOD
   (* The drawing's size in design units: DesignW and DesignH, else the children's reach plus a grid step. *)
   METHOD PRIVATE Measure : BOOL
-    VAR i : INT; c : POINTER TO HmiElement; ex, ey : DINT; END_VAR
+    VAR c : POINTER TO HmiElement; ex, ey : DINT; END_VAR
     ex := 0;
     ey := 0;
     IF DesignW <= 0 OR DesignH <= 0 THEN
-      FOR i := 0 TO NP - 1 DO
-        c := Parts[i];
+      c := FirstKid;
+      WHILE c <> 0 DO
         ex := MAX(ex, c^.X + c^.Basis(TRUE));
         ey := MAX(ey, c^.Y + c^.Basis(FALSE));
-      END_FOR;
+        c := c^.NextKid();
+      END_WHILE;
     END_IF;
     dw := SEL(DesignW > 0, MAX(ex + MAX(Grid, 0), 240), DesignW);
     dh := SEL(DesignH > 0, MAX(ey + MAX(Grid, 0), 140), DesignH);
@@ -282,7 +334,7 @@ FUNCTION_BLOCK HmiDiagram EXTENDS HmiContainer
   END_METHOD
   METHOD OVERRIDE Place : BOOL
     VAR_INPUT PX, PY, PW, PH : DINT; END_VAR
-    VAR i : INT; c : POINTER TO HmiElement; nk, nox, noy, sx, sy, sw, sh : DINT; fixed : BOOL; END_VAR
+    VAR c : POINTER TO HmiElement; nk, nox, noy, sx, sy, sw, sh : DINT; fixed : BOOL; END_VAR
     Left := PX;
     Top := PY;
     Width := MAX(PW, 0);
@@ -330,11 +382,12 @@ FUNCTION_BLOCK HmiDiagram EXTENDS HmiContainer
       sw := MAX(sw - sx, 0);
       sh := MAX(sh - sy, 0);
     END_IF;
-    FOR i := 0 TO NP - 1 DO
-      c := Parts[i];
+    c := FirstKid;
+    WHILE c <> 0 DO
       c^.SetFrame(nk, nox, noy, TRUE, sx, sy, sw, sh, TRUE);
       c^.Place(c^.X, c^.Y, c^.Basis(TRUE), c^.Basis(FALSE));
-    END_FOR;
+      c := c^.NextKid();
+    END_WHILE;
     Place := TRUE;
   END_METHOD
   METHOD PROTECTED OVERRIDE Input : BOOL
