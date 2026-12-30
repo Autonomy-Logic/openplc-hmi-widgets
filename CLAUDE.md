@@ -57,7 +57,9 @@ npm run typecheck && npm run lint && npm run format:check
 ```
 
 CI (`.github/workflows/ci.yml`) runs exactly these on every pull request and also builds twice and diffs `dist/`.
-`release.yml` runs on a `v*` tag on `main` that equals `package.json` `version`: a read-only job builds and tests, a
+`release.yml` runs on a `v*` tag that equals `package.json` `version`; the tag must be on `main`, except a
+pre-release tag (its name holds `alpha`, `beta` or `rc`), which may be on any branch and is published as a
+pre-release. A read-only job builds and tests, a
 separate `contents: write` job only publishes that job's `dist/`. Actions are pinned
 by commit SHA; keep them so, and keep `persist-credentials: false` on checkouts.
 

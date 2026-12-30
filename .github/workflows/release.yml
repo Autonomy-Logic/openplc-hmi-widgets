@@ -20,8 +20,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # A pre-release tag (alpha, beta, rc) may point to a commit that is not on main yet.
       - name: Check that the tag is on main
         run: |
+          if [[ "${GITHUB_REF_NAME}" =~ (alpha|beta|rc) ]]; then
+            echo "Pre-release ${GITHUB_REF_NAME}: not required to be on main"
+            exit 0
+          fi
           git rev-parse --verify --quiet refs/remotes/origin/main > /dev/null || {
             echo "::error::origin/main was not fetched"; exit 1
           }
