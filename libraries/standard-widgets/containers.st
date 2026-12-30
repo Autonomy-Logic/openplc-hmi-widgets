@@ -215,15 +215,16 @@ END_FUNCTION_BLOCK
 FUNCTION_BLOCK HmiHorizontalStack EXTENDS HmiStack
 END_FUNCTION_BLOCK
 
-(* Free placement for process diagrams. Children sit at X, Y in design units and the whole drawing, text and lines
-   included, scales to the room the parent gives it. Below MinScalePct it stops shrinking and pans. The drawing is
-   DesignW x DesignH, or, where either is 0, as large as its children reach. *)
+(* Free placement for process diagrams. Children sit at X, Y in the diagram's units and are drawn at the size they
+   have, whatever the room: the diagram never scales by itself, and a drawing larger than its room pans. Only a
+   diagram that sets both DesignW and DesignH scales that fixed drawing to its room, down to MinScalePct. *)
 {attribute 'hmi_palette' := 'Containers'}
 FUNCTION_BLOCK HmiDiagram EXTENDS HmiContainer
   VAR_INPUT
+    (* Fixed drawing size that is scaled to the room; both 0, the default, means no scaling. *)
     DesignW : DINT := 0;
     DesignH : DINT := 0;
-    (* Smallest scale in percent, at least 1, before the drawing stops shrinking and pans instead. *)
+    (* With DesignW and DesignH: smallest scale in percent, at least 1, before the drawing pans instead. *)
     MinScalePct : DINT := 50;
     (* Snap step the designer uses when moving children, in design units. *)
     Grid : DINT := 10;
@@ -281,26 +282,33 @@ FUNCTION_BLOCK HmiDiagram EXTENDS HmiContainer
   END_METHOD
   METHOD OVERRIDE Place : BOOL
     VAR_INPUT PX, PY, PW, PH : DINT; END_VAR
-    VAR i : INT; c : POINTER TO HmiElement; nk, nox, noy, sx, sy, sw, sh : DINT; END_VAR
+    VAR i : INT; c : POINTER TO HmiElement; nk, nox, noy, sx, sy, sw, sh : DINT; fixed : BOOL; END_VAR
     Left := PX;
     Top := PY;
     Width := MAX(PW, 0);
     Height := MAX(PH, 0);
     Measure();
-    kq16 := LINT_TO_DINT(MIN(DINT_TO_LINT(Width) * 65536 / MAX(dw, 1), DINT_TO_LINT(Height) * 65536 / MAX(dh, 1)));
-    kq16 := MAX(kq16, MAX(MinScalePct, 1) * 65536 / 100);
+    fixed := DesignW > 0 AND DesignH > 0;
+    IF fixed THEN
+      kq16 := LINT_TO_DINT(MIN(DINT_TO_LINT(Width) * 65536 / MAX(dw, 1), DINT_TO_LINT(Height) * 65536 / MAX(dh, 1)));
+      kq16 := MAX(kq16, MAX(MinScalePct, 1) * 65536 / 100);
+    ELSE
+      kq16 := 65536;
+    END_IF;
     ScalePct := kq16 * 100 / 65536;
     cw := LINT_TO_DINT(DINT_TO_LINT(dw) * kq16 / 65536);
     ch := LINT_TO_DINT(DINT_TO_LINT(dh) * kq16 / 65536);
+    (* A fixed drawing is centred in its room; one that grows with its children stays at the top left, so adding a
+       child moves nothing. *)
     IF cw <= Width THEN
-      offX := (Width - cw) / 2;
+      offX := SEL(fixed, 0, (Width - cw) / 2);
       panX := 0;
     ELSE
       panX := LIMIT(Width - cw, panX, 0);
       offX := panX;
     END_IF;
     IF ch <= Height THEN
-      offY := (Height - ch) / 2;
+      offY := SEL(fixed, 0, (Height - ch) / 2);
       panY := 0;
     ELSE
       panY := LIMIT(Height - ch, panY, 0);

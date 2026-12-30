@@ -780,6 +780,7 @@ VAR_GLOBAL
   ProbeText : STRING(64) := 'OK';
   KSlider, KMulti, KReadout, KInstrument, KLabel, KButton, KLamp : DINT;
   PopOpen : BOOL;
+  FreeFar : BOOL;
   PopPick, PopResult : INT;
   PopAnswers : DINT;
 END_VAR
@@ -875,6 +876,22 @@ FUNCTION_BLOCK PopupScreen EXTENDS HmiScreen
   Pick.Value := PopPick;
 END_FUNCTION_BLOCK
 
+(* Page 19: a diagram with no design size. Its children keep their place and size when one far away appears. *)
+FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
+  VAR
+    Plant : HmiDiagram := (Border := COLOR.Border, AutoSize := TRUE);
+    Near : HmiButton := (Text := 'Near', X := 40, Y := 30, PrefWidth := 100, PrefHeight := 40);
+    Far : HmiButton := (Text := 'Far', X := 2000, Y := 1200, PrefWidth := 100, PrefHeight := 40);
+  END_VAR
+  METHOD PROTECTED OVERRIDE Build : BOOL
+    Attach(ADR(Plant), 0);
+    Attach(ADR(Near), ADR(Plant));
+    Attach(ADR(Far), ADR(Plant));
+    Build := TRUE;
+  END_METHOD
+  Far.Visible := FreeFar;
+END_FUNCTION_BLOCK
+
 PROGRAM HmiMain
   VAR
     S0 : DisplayScreen;
@@ -896,6 +913,7 @@ PROGRAM HmiMain
     S16 : DialogScreen;
     S17 : ScaleScreen;
     S18 : PopupScreen;
+    S19 : FreeScreen;
     Rt : HmiRuntime;
     Started : BOOL;
   END_VAR
@@ -921,6 +939,7 @@ PROGRAM HmiMain
     Rt.AddScreen(ADR(S16));
     Rt.AddScreen(ADR(S17));
     Rt.AddScreen(ADR(S18));
+    Rt.AddScreen(ADR(S19));
     Rt.SetStart(0);
     Started := TRUE;
   END_IF;
@@ -944,6 +963,7 @@ PROGRAM HmiMain
     16: S16();
     17: S17();
     18: S18();
+    19: S19();
   END_CASE;
   Rt.EndFrame();
   IF GoHome THEN

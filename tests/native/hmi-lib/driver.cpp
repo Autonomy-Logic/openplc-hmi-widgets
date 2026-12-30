@@ -35,7 +35,7 @@ enum : int32_t {
     kPlant = 21, kPump = 27, kValve = 28,
     kBack = 36, kHome = 37,
     kToggle = 77, kJog = 78, kRinse = 82, kRecipes = 84, kBatcher = 85,
-    kProbeFirst = 110, kPopupPick = 122,
+    kProbeFirst = 110, kPopupPick = 122, kFreeNear = 125,
 };
 
 uint64_t fnv(const uint8_t *p, size_t n) {
@@ -621,5 +621,16 @@ int main(int argc, char **argv) {
     frame("popup_dialog_closed");
     std::printf("popup_dialog open=%d result=%d answers=%d\n", (int)strucpp::POPOPEN.get(), (int)strucpp::POPRESULT.get(),
                 (int)strucpp::POPANSWERS.get());
+
+    /* A diagram with no design size never scales: a child far outside the room leaves the others where they were. */
+    show(19);
+    frame("free_0");
+    for (int far = 0; far < 2; far++) {
+        int32_t x, y, w, h;
+        strucpp::FREEFAR.set(far != 0);
+        frame(far ? "free_far" : "free_near", true);
+        rect_of(kFreeNear, &x, &y, &w, &h);
+        std::printf("free far=%d near x=%d y=%d w=%d h=%d\n", far, (int)x, (int)y, (int)w, (int)h);
+    }
     return 0;
 }
