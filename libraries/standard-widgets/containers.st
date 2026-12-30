@@ -436,7 +436,8 @@ FUNCTION_BLOCK HmiDiagram EXTENDS HmiContainer
 END_FUNCTION_BLOCK
 
 (* Base of a widget made of other widgets. Its parts are elements it declares, placed at X, Y in the widget's own
-   drawing, which is as large as the parts reach. The drawing scales with the widget's box, keeping its proportions,
+   drawing, which has the size DesignSize gives, or without one is as large as the parts reach. The drawing scales
+   with the widget's box, keeping its proportions,
    and is centred in it. The block's code runs every frame after the screen's, before anything is placed and drawn:
    what it gives its parts shows in that frame, and what it reads from them is what the last input left. The HMI
    build generates Build and Run. *)
@@ -445,6 +446,7 @@ FUNCTION_BLOCK ABSTRACT HmiComposite EXTENDS HmiElement
     PartFirst, PartLast : POINTER TO HmiElement;
     Built : BOOL;
     dw, dh : DINT;
+    sw, sh : DINT;
   END_VAR
 
   (* Generated: adds the parts and connects their pipes. *)
@@ -454,6 +456,13 @@ FUNCTION_BLOCK ABSTRACT HmiComposite EXTENDS HmiElement
   (* Generated: the block's code. *)
   METHOD PROTECTED Run : BOOL
     Run := TRUE;
+  END_METHOD
+  (* Gives the drawing a size of its own, in logical units. *)
+  METHOD PROTECTED DesignSize : BOOL
+    VAR_INPUT W, H : DINT; END_VAR
+    sw := W;
+    sh := H;
+    DesignSize := TRUE;
   END_METHOD
   (* Adds a part, drawn over the parts added before it. *)
   METHOD PROTECTED AddPart : BOOL
@@ -493,9 +502,15 @@ FUNCTION_BLOCK ABSTRACT HmiComposite EXTENDS HmiElement
   METHOD INTERNAL OVERRIDE FirstPart : POINTER TO HmiElement
     FirstPart := PartFirst;
   END_METHOD
-  (* The drawing's size: how far the parts reach from its top left corner, hidden ones too. *)
+  (* The drawing's size: the one given, else how far the parts reach from its top left corner, hidden ones too. *)
   METHOD PRIVATE Measure : BOOL
     VAR c : POINTER TO HmiElement; END_VAR
+    IF sw > 0 AND sh > 0 THEN
+      dw := sw;
+      dh := sh;
+      Measure := TRUE;
+      RETURN;
+    END_IF;
     dw := 1;
     dh := 1;
     c := PartFirst;
