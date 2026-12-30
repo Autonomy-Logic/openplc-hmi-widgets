@@ -281,11 +281,11 @@ popup_dialog_start_down page=18 dl=1c97e6b0de0d7749 status=0 run=1 held=0 clicks
 popup_dialog_start_up page=18 dl=1c97e6b0de0d7749 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
 popup_dialog_closed page=18 dl=1c97e6b0de0d7749 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
 popup_dialog open=0 result=2 answers=1
-free_0 page=19 dl=78cef75f120332ac status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
-free_near page=19 dl=9254fe8b7b800472 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=44993b2a40dbe8e7
+free_0 page=19 dl=8e94d09aa5bb4b8e status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+free_near page=19 dl=47cc951625c6f0e0 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=c227daa39181872c
 free far=0 near x=52 y=42 w=100 h=40
 free far=0 child 80 of a stack x=763 y=312 w=9 h=12
-free_far page=19 dl=fb75d30d94a01687 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=4a29c8a5f20d5f72
+free_far page=19 dl=6e413c54f81517bd status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=2a4e51601efebccd
 free far=1 near x=52 y=42 w=100 h=40
 free far=1 child 80 of a stack x=763 y=312 w=9 h=12
 twin small x=182 y=197 w=100 h=50
@@ -293,7 +293,7 @@ twin small.light x=242 y=207 w=30 h=30
 twin big x=172 y=32 w=240 h=100
 twin big.go x=202 y=52 w=100 h=60
 twin big.light x=312 y=52 w=60 h=60
-twin_tap_down page=19 dl=b70033ba52ecde47 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
-twin_tap_up page=19 dl=aedc985db48bcfcf status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
-twin_on page=19 dl=44566ea0da875e22 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=3bb296c6ae849e66
+twin_tap_down page=19 dl=41a3b4077935569d status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+twin_tap_up page=19 dl=daf55ca7e38abf75 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+twin_on page=19 dl=3f7fcf98915dffae status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=e07b38c5bacccc3d
 twin hits=1 on=1

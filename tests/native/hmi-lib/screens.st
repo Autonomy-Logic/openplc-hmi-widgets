@@ -926,6 +926,7 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
     Dot : ARRAY[0..79] OF HmiRect;
     Small : Twin := (X := 170, Y := 185);
     Big : Twin := (X := 160, Y := 20, PrefWidth := 240, PrefHeight := 100);
+    Bend : HmiArc := (X := 20, Y := 150, PrefWidth := 60, PrefHeight := 60, StartAngle := 180, EndAngle := 270);
   END_VAR
   METHOD PROTECTED OVERRIDE Build : BOOL
     VAR i : INT; END_VAR
@@ -946,6 +947,7 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
     END_FOR;
     Attach(ADR(Small), ADR(Plant));
     Attach(ADR(Big), ADR(Plant));
+    Attach(ADR(Bend), ADR(Plant));
     Build := TRUE;
   END_METHOD
   Far.Visible := FreeFar;

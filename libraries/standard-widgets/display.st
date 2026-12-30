@@ -65,6 +65,36 @@ FUNCTION_BLOCK HmiEllipse EXTENDS HmiElement
   END_METHOD
 END_FUNCTION_BLOCK
 
+(* Arc of the circle inscribed in the element's rectangle, from StartAngle to EndAngle degrees clockwise from
+   3 o'clock; the two ends are cut square. *)
+{attribute 'hmi_palette' := 'Shapes'}
+{attribute 'hmi_default' := 'AutoSize := TRUE'}
+FUNCTION_BLOCK HmiArc EXTENDS HmiElement
+  VAR_INPUT
+    StartAngle : DINT := 180;
+    EndAngle : DINT := 360;
+    Thickness : DINT := 4;
+    {attribute 'hmi_color'}
+    LineColor : UDINT := COLOR.Text;
+  END_VAR
+  VAR
+    th : DINT;
+  END_VAR
+  METHOD PROTECTED OVERRIDE NaturalWidth : DINT
+    NaturalWidth := 96;
+  END_METHOD
+  METHOD PROTECTED OVERRIDE NaturalHeight : DINT
+    NaturalHeight := 96;
+  END_METHOD
+  METHOD PROTECTED OVERRIDE Draw : BOOL
+    th := MAX(Sc(Thickness), 1);
+    IF EndAngle > StartAngle THEN
+      HMI_Arc(CenterX(), CenterY(), MAX((MIN(Width, Height) - th) / 2, 1), th, StartAngle, EndAngle, LineColor);
+    END_IF;
+    Draw := TRUE;
+  END_METHOD
+END_FUNCTION_BLOCK
+
 (* Regular polygon of 3 to 32 Sides inscribed in the element's rectangle, its first vertex at Rotation degrees
    (clockwise from 3 o'clock). InnerPct below 100 makes it a star, its inner vertices at that percent of the radius. *)
 {attribute 'hmi_palette' := 'Shapes'}
