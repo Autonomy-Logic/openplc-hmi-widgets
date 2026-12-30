@@ -434,3 +434,107 @@ FUNCTION_BLOCK HmiDiagram EXTENDS HmiContainer
     Draw := TRUE;
   END_METHOD
 END_FUNCTION_BLOCK
+
+(* Base of a widget made of other widgets. Its parts are elements it declares, placed at X, Y in the widget's own
+   drawing, which is as large as the parts reach. The drawing scales with the widget's box, keeping its proportions,
+   and is centred in it. The block's code runs every frame after the screen's, before anything is placed and drawn:
+   what it gives its parts shows in that frame, and what it reads from them is what the last input left. The HMI
+   build generates Build and Run. *)
+FUNCTION_BLOCK ABSTRACT HmiComposite EXTENDS HmiElement
+  VAR
+    PartFirst, PartLast : POINTER TO HmiElement;
+    Built : BOOL;
+    dw, dh : DINT;
+  END_VAR
+
+  (* Generated: adds the parts and connects their pipes. *)
+  METHOD PROTECTED Build : BOOL
+    Build := TRUE;
+  END_METHOD
+  (* Generated: the block's code. *)
+  METHOD PROTECTED Run : BOOL
+    Run := TRUE;
+  END_METHOD
+  (* Adds a part, drawn over the parts added before it. *)
+  METHOD PROTECTED AddPart : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    IF Element = 0 THEN
+      RETURN;
+    END_IF;
+    Element^.SetNextKid(NULL);
+    IF PartLast = 0 THEN
+      PartFirst := Element;
+    ELSE
+      PartLast^.SetNextKid(Element);
+    END_IF;
+    PartLast := Element;
+    AddPart := TRUE;
+  END_METHOD
+  METHOD PROTECTED Connect : BOOL
+    VAR_INPUT Pipe : POINTER TO HmiPipe; Source, Target : POINTER TO HmiElement; Prior : POINTER TO HmiPipe; END_VAR
+    IF Pipe <> 0 THEN
+      Connect := Pipe^.Connect(Source, Target, Prior);
+    END_IF;
+  END_METHOD
+  METHOD PROTECTED PipeTables : BOOL
+    VAR_INPUT Pipe : POINTER TO HmiPipe; ShapeTable : POINTER TO HMI_PIPE_TABLE; ShapeCount, ShapeRoom : INT;
+      RouteTable : POINTER TO HMI_PIPE_TABLE; RouteRoom : INT; END_VAR
+    IF Pipe <> 0 THEN
+      PipeTables := Pipe^.SetTables(ShapeTable, ShapeCount, ShapeRoom, RouteTable, RouteRoom);
+    END_IF;
+  END_METHOD
+  METHOD INTERNAL OVERRIDE Mount : BOOL
+    IF NOT Built THEN
+      Built := TRUE;
+      Build();
+    END_IF;
+    Mount := TRUE;
+  END_METHOD
+  METHOD INTERNAL OVERRIDE FirstPart : POINTER TO HmiElement
+    FirstPart := PartFirst;
+  END_METHOD
+  (* The drawing's size: how far the parts reach from its top left corner, hidden ones too. *)
+  METHOD PRIVATE Measure : BOOL
+    VAR c : POINTER TO HmiElement; END_VAR
+    dw := 1;
+    dh := 1;
+    c := PartFirst;
+    WHILE c <> 0 DO
+      dw := MAX(dw, c^.X + c^.MeasureWidth());
+      dh := MAX(dh, c^.Y + c^.MeasureHeight());
+      c := c^.NextKid();
+    END_WHILE;
+    Measure := TRUE;
+  END_METHOD
+  METHOD PROTECTED OVERRIDE NaturalWidth : DINT
+    Measure();
+    NaturalWidth := dw;
+  END_METHOD
+  METHOD PROTECTED OVERRIDE NaturalHeight : DINT
+    Measure();
+    NaturalHeight := dh;
+  END_METHOD
+  METHOD OVERRIDE Place : BOOL
+    VAR_INPUT PX, PY, PW, PH : DINT; END_VAR
+    VAR c : POINTER TO HmiElement; k, nk, cw, ch : DINT; END_VAR
+    Left := PX;
+    Top := PY;
+    Width := MAX(PW, 0);
+    Height := MAX(PH, 0);
+    Measure();
+    k := LINT_TO_DINT(MIN(DINT_TO_LINT(Width) * 65536 / dw, DINT_TO_LINT(Height) * 65536 / dh));
+    cw := LINT_TO_DINT(DINT_TO_LINT(dw) * k / 65536);
+    ch := LINT_TO_DINT(DINT_TO_LINT(dh) * k / 65536);
+    nk := LINT_TO_DINT(DINT_TO_LINT(FK) * k / 65536);
+    c := PartFirst;
+    WHILE c <> 0 DO
+      c^.SetFrame(nk, ScrX(Left + (Width - cw) / 2), ScrY(Top + (Height - ch) / 2), FClip, FCX, FCY, FCW, FCH, FALSE);
+      c^.Place(c^.X, c^.Y, c^.MeasureWidth(), c^.MeasureHeight());
+      c := c^.NextKid();
+    END_WHILE;
+    Place := TRUE;
+  END_METHOD
+  METHOD INTERNAL OVERRIDE Update : BOOL
+    Update := Run();
+  END_METHOD
+END_FUNCTION_BLOCK

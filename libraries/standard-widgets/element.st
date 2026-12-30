@@ -94,6 +94,8 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
     ScaleK : DINT := 1000;
     (* The next child of the element's container, and its neighbours in the screen's drawing order. *)
     KidNext, DrawNext, DrawPrev : POINTER TO HmiElement;
+    (* The widget this element is a part of; NULL for an element of a screen. *)
+    Owner : POINTER TO HmiElement;
   END_VAR
 
   METHOD Right : DINT
@@ -359,6 +361,60 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
   METHOD INTERNAL ElementId : DINT
     ElementId := Id;
   END_METHOD
+  (* Builds what the element is made of, once; the screen calls it when it takes the element. *)
+  METHOD INTERNAL Mount : BOOL
+    Mount := TRUE;
+  END_METHOD
+  (* Runs every frame after the screen's code, a widget before its parts. *)
+  METHOD INTERNAL Update : BOOL
+    Update := TRUE;
+  END_METHOD
+  (* The first of the element's parts, which follow each other as children do; NULL when it has none. *)
+  METHOD INTERNAL FirstPart : POINTER TO HmiElement
+    FirstPart := NULL;
+  END_METHOD
+  METHOD INTERNAL OwnerOf : POINTER TO HmiElement
+    OwnerOf := Owner;
+  END_METHOD
+  METHOD INTERNAL SetOwner : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    Owner := Element;
+    SetOwner := TRUE;
+  END_METHOD
+  (* Whether Element is the widget this one is a part of, directly or through other widgets. *)
+  METHOD INTERNAL PartOf : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    VAR o : POINTER TO HmiElement; END_VAR
+    o := Owner;
+    WHILE o <> 0 AND o <> Element DO
+      o := o^.OwnerOf();
+    END_WHILE;
+    PartOf := o <> 0;
+  END_METHOD
+  (* Visible, and so is every widget it is a part of. *)
+  METHOD INTERNAL Shown : BOOL
+    VAR o : POINTER TO HmiElement; END_VAR
+    Shown := Visible;
+    o := Owner;
+    WHILE o <> 0 DO
+      IF NOT o^.Visible THEN
+        Shown := FALSE;
+      END_IF;
+      o := o^.OwnerOf();
+    END_WHILE;
+  END_METHOD
+  (* Enabled, and so is every widget it is a part of. *)
+  METHOD INTERNAL Usable : BOOL
+    VAR o : POINTER TO HmiElement; END_VAR
+    Usable := Enabled;
+    o := Owner;
+    WHILE o <> 0 DO
+      IF NOT o^.Enabled THEN
+        Usable := FALSE;
+      END_IF;
+      o := o^.OwnerOf();
+    END_WHILE;
+  END_METHOD
   METHOD INTERNAL NextKid : POINTER TO HmiElement
     NextKid := KidNext;
   END_METHOD
@@ -520,7 +576,7 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
   END_METHOD
   METHOD INTERNAL Render : BOOL
     VAR p : INT; port : HMI_PORT; END_VAR
-    IF NOT Visible THEN
+    IF NOT Shown() THEN
       RETURN;
     END_IF;
     Rescale();
@@ -545,6 +601,11 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
     END_IF;
   END_METHOD
   METHOD INTERNAL HandleInput : BOOL
+    IF Owner <> 0 THEN
+      IF NOT Shown() OR NOT Usable() THEN
+        RETURN;
+      END_IF;
+    END_IF;
     IF Framed THEN
       ApplyFrame();
     END_IF;
@@ -558,7 +619,7 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
     IF NOT PopupUp THEN
       RETURN;
     END_IF;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       PopupUp := FALSE;
       RETURN;
     END_IF;
@@ -566,7 +627,7 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
     HandlePopup := PopupInput();
   END_METHOD
   METHOD INTERNAL RenderPopup : BOOL
-    IF NOT PopupUp OR NOT Visible THEN
+    IF NOT PopupUp OR NOT Shown() THEN
       RETURN;
     END_IF;
     PopupFrame();

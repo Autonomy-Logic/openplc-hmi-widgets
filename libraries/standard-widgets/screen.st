@@ -199,6 +199,8 @@ FUNCTION_BLOCK HmiScreen
   VAR
     (* The elements in drawing order, linked through the elements themselves. *)
     FirstItem, LastItem : POINTER TO HmiElement;
+    (* Parts of widgets are numbered apart from the screen's elements, whose numbers the build knows. *)
+    NextPartId : DINT := 1048576;
     ThemeId : DINT;
     NextId : DINT;
     (* Containers without a Parent go into the screen's own horizontal stack, top to bottom. *)
@@ -254,6 +256,7 @@ FUNCTION_BLOCK HmiScreen
     InsertItem(Element, spot);
     Element^.SetId(NextId);
     NextId := NextId + 1;
+    Adopt(Element);
     IF Parent <> 0 THEN
       Attach := Parent^.AddChild(Element);
     ELSE
@@ -282,6 +285,50 @@ FUNCTION_BLOCK HmiScreen
     Element^.SetPrevDrawn(prev);
     Element^.SetNextDrawn(Before);
     InsertItem := TRUE;
+  END_METHOD
+  (* Builds an element of the drawing order that is made of parts and puts its parts right after it, each followed
+     by its own. *)
+  METHOD INTERNAL Adopt : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    VAR x, c, last, stop : POINTER TO HmiElement; END_VAR
+    IF Element = 0 THEN
+      RETURN;
+    END_IF;
+    stop := Element^.NextDrawn();
+    x := Element;
+    WHILE x <> 0 AND x <> stop DO
+      x^.Mount();
+      last := x;
+      c := x^.FirstPart();
+      WHILE c <> 0 DO
+        InsertItem(c, last^.NextDrawn());
+        c^.SetId(NextPartId);
+        NextPartId := NextPartId + 1;
+        c^.SetOwner(x);
+        last := c;
+        c := c^.NextKid();
+      END_WHILE;
+      x := x^.NextDrawn();
+    END_WHILE;
+    Adopt := TRUE;
+  END_METHOD
+  (* Takes the parts of an element out of the drawing order; the element stays. *)
+  METHOD INTERNAL Disown : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    VAR x, next : POINTER TO HmiElement; END_VAR
+    IF Element = 0 THEN
+      RETURN;
+    END_IF;
+    x := Element^.NextDrawn();
+    WHILE x <> 0 DO
+      IF NOT x^.PartOf(Element) THEN
+        EXIT;
+      END_IF;
+      next := x^.NextDrawn();
+      RemoveItem(x);
+      x := next;
+    END_WHILE;
+    Disown := TRUE;
   END_METHOD
   (* Takes an element of the drawing order out of it. *)
   METHOD INTERNAL RemoveItem : BOOL
@@ -372,6 +419,11 @@ FUNCTION_BLOCK HmiScreen
   END_METHOD
   METHOD INTERNAL RunDraw : BOOL
     VAR e : POINTER TO HmiElement; END_VAR
+    e := FirstItem;
+    WHILE e <> 0 DO
+      e^.Update();
+      e := e^.NextDrawn();
+    END_WHILE;
     Root.Place(0, 0, HMI_ScreenW(), HMI_ScreenH());
     Layout();
     ApplyTheme();

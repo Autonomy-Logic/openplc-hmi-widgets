@@ -12,6 +12,8 @@ VAR_GLOBAL
   Latch, Jog, Rinse : BOOL;
   Mode, Recipe : INT := 1;
   Hoa : INT;
+  TwinOn : BOOL;
+  TwinHits : DINT;
   Batch : REAL := 250.0;
   Dial : REAL := 40.0;
 END_VAR
@@ -876,8 +878,35 @@ FUNCTION_BLOCK PopupScreen EXTENDS HmiScreen
   Pick.Value := PopPick;
 END_FUNCTION_BLOCK
 
+(* A widget made of widgets, as the HMI build completes one: a frame, a lamp that follows On and a button. *)
+FUNCTION_BLOCK Twin EXTENDS HmiComposite
+  VAR_INPUT
+    On : BOOL;
+  END_VAR
+  VAR_OUTPUT
+    Hit : BOOL;
+  END_VAR
+  VAR
+    Back : HmiRect := (X := 0, Y := 0, PrefWidth := 100, PrefHeight := 50);
+    Go : HmiButton := (Text := 'Go', X := 5, Y := 10, PrefWidth := 50, PrefHeight := 30);
+    Light : HmiLamp := (X := 60, Y := 10, PrefWidth := 30, PrefHeight := 30);
+  END_VAR
+  METHOD PROTECTED OVERRIDE Build : BOOL
+    AddPart(ADR(Back));
+    AddPart(ADR(Go));
+    AddPart(ADR(Light));
+    Build := TRUE;
+  END_METHOD
+  METHOD PROTECTED OVERRIDE Run : BOOL
+    Light.Value := On;
+    Hit := Go.Clicked;
+    Run := TRUE;
+  END_METHOD
+END_FUNCTION_BLOCK
+
 (* Page 19: a diagram with no design size. Its children keep their place and size when one far away appears. A stack
-   in it holds 80 children, each laid out. *)
+   in it holds 80 children, each laid out. Two widgets made of widgets: one at its own size, one twice as large and
+   less wide than its drawing asks, so its parts are drawn at twice their size and centred. *)
 FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
   VAR
     Plant : HmiDiagram := (Border := COLOR.Border, AutoSize := TRUE);
@@ -895,6 +924,8 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
     WaveRoute : ARRAY[0..23] OF DINT;
     Many : HmiVerticalStack := (X := 40, Y := 300, PrefWidth := 720, PrefHeight := 12, Gap := 1);
     Dot : ARRAY[0..79] OF HmiRect;
+    Small : Twin := (X := 170, Y := 185);
+    Big : Twin := (X := 160, Y := 20, PrefWidth := 240, PrefHeight := 100);
   END_VAR
   METHOD PROTECTED OVERRIDE Build : BOOL
     VAR i : INT; END_VAR
@@ -913,9 +944,17 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
       Dot[i].AutoSize := TRUE;
       Attach(ADR(Dot[i]), ADR(Many));
     END_FOR;
+    Attach(ADR(Small), ADR(Plant));
+    Attach(ADR(Big), ADR(Plant));
     Build := TRUE;
   END_METHOD
   Far.Visible := FreeFar;
+  IF Big.Hit THEN
+    TwinHits := TwinHits + 1;
+    TwinOn := NOT TwinOn;
+  END_IF;
+  Small.On := TwinOn;
+  Big.On := TwinOn;
 END_FUNCTION_BLOCK
 
 PROGRAM HmiMain
