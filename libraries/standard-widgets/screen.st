@@ -275,6 +275,15 @@ FUNCTION_BLOCK HmiScreen
       Connect := Pipe^.Connect(Source, Target, Prior);
     END_IF;
   END_METHOD
+  (* Gives a pipe the tables the build made for it: its shape's points as x, y pairs, ShapeCount of them in room for
+     ShapeRoom, and room for RouteRoom route points. *)
+  METHOD PROTECTED PipeTables : BOOL
+    VAR_INPUT Pipe : POINTER TO HmiPipe; ShapeTable : POINTER TO HMI_PIPE_TABLE; ShapeCount, ShapeRoom : INT;
+      RouteTable : POINTER TO HMI_PIPE_TABLE; RouteRoom : INT; END_VAR
+    IF Pipe <> 0 THEN
+      PipeTables := Pipe^.SetTables(ShapeTable, ShapeCount, ShapeRoom, RouteTable, RouteRoom);
+    END_IF;
+  END_METHOD
   METHOD PROTECTED UseTheme : BOOL
     VAR_INPUT Theme : DINT; END_VAR
     ThemeId := Theme;

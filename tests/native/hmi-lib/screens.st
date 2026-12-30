@@ -882,11 +882,28 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
     Plant : HmiDiagram := (Border := COLOR.Border, AutoSize := TRUE);
     Near : HmiButton := (Text := 'Near', X := 40, Y := 30, PrefWidth := 100, PrefHeight := 40);
     Far : HmiButton := (Text := 'Far', X := 2000, Y := 1200, PrefWidth := 100, PrefHeight := 40);
+    A : HmiVessel := (X := 40, Y := 120, PrefWidth := 60, PrefHeight := 90);
+    B : HmiVessel := (X := 340, Y := 120, PrefWidth := 60, PrefHeight := 90);
+    (* A shape of 10 points from the build's tables, joined straight; one of 3 points read from Path, with right angles. *)
+    Wave : HmiPipe := (Source := 'A', SourcePort := HMI_PORT#Right, Target := 'B', TargetPort := HMI_PORT#Left,
+      Routing := HMI_PIPE_ROUTING#Straight, Points := 10, Value := TRUE, Animate := TRUE);
+    Under : HmiPipe := (Source := 'A', SourcePort := HMI_PORT#Bottom, Target := 'B', TargetPort := HMI_PORT#Bottom,
+      Path := '70,250;200,280;370,250');
+    WaveShape : ARRAY[0..19] OF DINT := [120, 150, 140, 130, 160, 170, 180, 130, 200, 170, 220, 130, 240, 170, 260, 130,
+      280, 170, 320, 165];
+    WaveRoute : ARRAY[0..23] OF DINT;
   END_VAR
   METHOD PROTECTED OVERRIDE Build : BOOL
     Attach(ADR(Plant), 0);
     Attach(ADR(Near), ADR(Plant));
     Attach(ADR(Far), ADR(Plant));
+    Attach(ADR(A), ADR(Plant));
+    Attach(ADR(B), ADR(Plant));
+    Attach(ADR(Wave), ADR(Plant));
+    Attach(ADR(Under), ADR(Plant));
+    Connect(ADR(Wave), ADR(A), ADR(B), 0);
+    PipeTables(ADR(Wave), ADR(WaveShape), 10, 10, ADR(WaveRoute), 12);
+    Connect(ADR(Under), ADR(A), ADR(B), ADR(Wave));
     Build := TRUE;
   END_METHOD
   Far.Visible := FreeFar;

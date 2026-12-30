@@ -994,9 +994,11 @@ FUNCTION_BLOCK HmiInstrument EXTENDS HmiElement
   END_METHOD
 END_FUNCTION_BLOCK
 
-(* Pipe between two elements' ports, routed with right angles, also through the bends in Path. Source and Target name
-   elements of the same diagram; the HMI build connects them. Value TRUE means flowing. A pipe that crosses one
-   declared before it in the same container hops over it. *)
+(* Pipe between two elements' ports. With no shape it is routed with right angles. Path gives it a shape: the points
+   it runs through, joined as Routing says. Source and Target name elements of the same diagram; the HMI build
+   connects them and, for a shape of more than 8 points, gives the pipe its points as a table. Value TRUE means
+   flowing. Where it runs level or upright, a pipe that crosses one declared before it in the same container hops
+   over it. *)
 {attribute 'hmi_palette' := 'Process'}
 FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
   VAR_INPUT
@@ -1012,9 +1014,15 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     Target : STRING(64);
     {attribute 'hmi_group' := 'layout'}
     TargetPort : HMI_PORT := HMI_PORT#Top;
-    (* Bends between the ports, in the container's units: 'x,y;x,y', at most 8. Empty: routed automatically. *)
+    (* Points of the shape between the ports, in the container's units: 'x,y;x,y'. Empty: routed automatically. Read
+       at run time up to 8 points; the HMI build turns a longer literal into a table. *)
     {attribute 'hmi_group' := 'layout'}
     Path : STRING(160);
+    (* How many points the designer offers to drag on the selected pipe, 8 to 128. *)
+    {attribute 'hmi_group' := 'layout'}
+    Points : DINT := 8;
+    {attribute 'hmi_group' := 'layout'}
+    Routing : HMI_PIPE_ROUTING := HMI_PIPE_ROUTING#RightAngle;
     Thickness : DINT := 3;
     (* Moving dashes while flowing. *)
     Animate : BOOL;
@@ -1026,10 +1034,12 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
   VAR
     EndA, EndB : POINTER TO HmiElement;
     Before : POINTER TO HmiPipe;
-    px, py : ARRAY[0..19] OF DINT;
-    n : INT;
-    wx, wy : ARRAY[0..7] OF DINT;
-    nw : INT;
+    (* Route and shape points as x, y pairs: the pipe's own room, or the tables the build gave it. *)
+    ownRoute : ARRAY[0..39] OF DINT;
+    ownShape : ARRAY[0..15] OF DINT;
+    rp, sp, givenRoute, givenShape : POINTER TO HMI_PIPE_TABLE;
+    n, rcap, givenRouteCap : INT;
+    nw, scap, givenShapeCap, givenShapeN : INT;
     parsedPath : STRING(160);
     parsed : BOOL;
   END_VAR
@@ -1040,16 +1050,46 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     Before := Prior;
     Connect := TRUE;
   END_METHOD
+  (* Tables of x, y pairs from the build: the shape's points, ShapeCount of them in room for ShapeRoom, and room
+     for RouteRoom route points. *)
+  METHOD INTERNAL SetTables : BOOL
+    VAR_INPUT ShapeTable : POINTER TO HMI_PIPE_TABLE; ShapeCount, ShapeRoom : INT; RouteTable : POINTER TO HMI_PIPE_TABLE; RouteRoom : INT; END_VAR
+    givenShape := ShapeTable;
+    givenShapeN := ShapeCount;
+    givenShapeCap := ShapeRoom;
+    givenRoute := RouteTable;
+    givenRouteCap := RouteRoom;
+    parsed := FALSE;
+    SetTables := TRUE;
+  END_METHOD
+  (* Points this frame's tables: the build's when given, else the pipe's own. *)
+  METHOD PRIVATE UseTables : BOOL
+    IF givenRoute <> 0 AND givenRouteCap > 1 THEN
+      rp := givenRoute;
+      rcap := givenRouteCap;
+    ELSE
+      rp := ADR(ownRoute);
+      rcap := 20;
+    END_IF;
+    IF givenShape <> 0 AND givenShapeCap > 0 THEN
+      sp := givenShape;
+      scap := givenShapeCap;
+    ELSE
+      sp := ADR(ownShape);
+      scap := 8;
+    END_IF;
+    UseTables := TRUE;
+  END_METHOD
   METHOD INTERNAL PointCount : INT
     PointCount := n;
   END_METHOD
   METHOD INTERNAL PointX : DINT
     VAR_INPUT I : INT; END_VAR
-    PointX := px[LIMIT(0, I, 19)];
+    PointX := rp^[2 * (LIMIT(0, I, MAX(n - 1, 0)))];
   END_METHOD
   METHOD INTERNAL PointY : DINT
     VAR_INPUT I : INT; END_VAR
-    PointY := py[LIMIT(0, I, 19)];
+    PointY := rp^[2 * (LIMIT(0, I, MAX(n - 1, 0))) + 1];
   END_METHOD
   METHOD INTERNAL Prior : POINTER TO HmiPipe
     Prior := Before;
@@ -1060,12 +1100,20 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
   METHOD INTERNAL OVERRIDE Underlay : BOOL
     Underlay := TRUE;
   END_METHOD
-  (* Reads Path into the bends; a part that is not two numbers is skipped. *)
+  (* Reads Path into the shape's points; a part that is not two numbers is skipped. An empty Path leaves the points
+     the build gave. *)
   METHOD PRIVATE ReadPath : BOOL
     VAR rest, part : STRING(160); k : INT; x, y : REAL; END_VAR
+    parsedPath := Path;
+    parsed := TRUE;
+    IF LEN(Path) = 0 THEN
+      (* No text: the shape is the table's, when the build gave one. *)
+      nw := SEL(givenShape <> 0, 0, MIN(givenShapeN, scap));
+      RETURN;
+    END_IF;
     nw := 0;
     rest := Path;
-    WHILE LEN(rest) > 0 AND nw < 8 DO
+    WHILE LEN(rest) > 0 AND nw < scap DO
       k := FIND(rest, ';');
       IF k = 0 THEN
         part := rest;
@@ -1079,14 +1127,12 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
         x := HMI_ParseReal(MID(part, k - 1, 1), -1.0E9);
         y := HMI_ParseReal(MID(part, LEN(part) - k, k + 1), -1.0E9);
         IF x > -1.0E8 AND y > -1.0E8 THEN
-          wx[nw] := REAL_TO_DINT(x);
-          wy[nw] := REAL_TO_DINT(y);
+          sp^[2 * (nw)] := REAL_TO_DINT(x);
+          sp^[2 * (nw) + 1] := REAL_TO_DINT(y);
           nw := nw + 1;
         END_IF;
       END_IF;
     END_WHILE;
-    parsedPath := Path;
-    parsed := TRUE;
     ReadPath := TRUE;
   END_METHOD
   (* Adds a point, after an elbow when it is on neither axis of the last one: vertical first when Vertical. A bend
@@ -1094,21 +1140,34 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
      curve. *)
   METHOD PRIVATE AddPoint : BOOL
     VAR_INPUT X, Y : DINT; Vertical, Snap : BOOL; END_VAR
+    IF n + 1 > rcap THEN
+      RETURN;
+    END_IF;
+    IF Routing = HMI_PIPE_ROUTING#Straight AND nw > 0 THEN
+      rp^[2 * n] := X;
+      rp^[2 * n + 1] := Y;
+      n := n + 1;
+      AddPoint := TRUE;
+      RETURN;
+    END_IF;
     IF Snap AND n > 0 THEN
-      IF ABS(X - px[n - 1]) < Thickness THEN
-        X := px[n - 1];
+      IF ABS(X - rp^[2 * (n - 1)]) < Thickness THEN
+        X := rp^[2 * (n - 1)];
       END_IF;
-      IF ABS(Y - py[n - 1]) < Thickness THEN
-        Y := py[n - 1];
+      IF ABS(Y - rp^[2 * (n - 1) + 1]) < Thickness THEN
+        Y := rp^[2 * (n - 1) + 1];
       END_IF;
     END_IF;
-    IF n > 0 AND px[n - 1] <> X AND py[n - 1] <> Y THEN
-      px[n] := SEL(Vertical, X, px[n - 1]);
-      py[n] := SEL(Vertical, py[n - 1], Y);
+    IF n + 2 > rcap THEN
+      RETURN;
+    END_IF;
+    IF n > 0 AND rp^[2 * (n - 1)] <> X AND rp^[2 * (n - 1) + 1] <> Y THEN
+      rp^[2 * (n)] := SEL(Vertical, X, rp^[2 * (n - 1)]);
+      rp^[2 * (n) + 1] := SEL(Vertical, rp^[2 * (n - 1) + 1], Y);
       n := n + 1;
     END_IF;
-    px[n] := X;
-    py[n] := Y;
+    rp^[2 * (n)] := X;
+    rp^[2 * (n) + 1] := Y;
     n := n + 1;
     AddPoint := TRUE;
   END_METHOD
@@ -1119,16 +1178,16 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     FOR i := 0 TO n - 1 DO
       keep := TRUE;
       IF k > 0 THEN
-        keep := px[i] <> px[k - 1] OR py[i] <> py[k - 1];
+        keep := rp^[2 * (i)] <> rp^[2 * (k - 1)] OR rp^[2 * (i) + 1] <> rp^[2 * (k - 1) + 1];
       END_IF;
       IF keep THEN
         IF k > 1 THEN
-          IF (px[k - 2] = px[k - 1] AND px[k - 1] = px[i]) OR (py[k - 2] = py[k - 1] AND py[k - 1] = py[i]) THEN
+          IF (rp^[2 * (k - 2)] = rp^[2 * (k - 1)] AND rp^[2 * (k - 1)] = rp^[2 * (i)]) OR (rp^[2 * (k - 2) + 1] = rp^[2 * (k - 1) + 1] AND rp^[2 * (k - 1) + 1] = rp^[2 * (i) + 1]) THEN
             k := k - 1;
           END_IF;
         END_IF;
-        px[k] := px[i];
-        py[k] := py[i];
+        rp^[2 * (k)] := rp^[2 * (i)];
+        rp^[2 * (k) + 1] := rp^[2 * (i) + 1];
         k := k + 1;
       END_IF;
     END_FOR;
@@ -1156,6 +1215,7 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     VAR x0, y0, x1, y1, m, x2, y2, st, sx0, sy0, sx1, sy1, qx0, qy0, qx1, qy1 : DINT; d0, d1 : HMI_PORT; v0, v1 : BOOL;
       i : INT; END_VAR
     n := 0;
+    UseTables();
     IF EndA = 0 OR EndB = 0 THEN
       RETURN;
     END_IF;
@@ -1170,14 +1230,18 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     d1 := EndB^.PortDirOf(TargetPort);
     v0 := d0 = HMI_PORT#Top OR d0 = HMI_PORT#Bottom;
     v1 := d1 = HMI_PORT#Top OR d1 = HMI_PORT#Bottom;
-    px[0] := x0;
-    py[0] := y0;
+    rp^[2 * (0)] := x0;
+    rp^[2 * (0) + 1] := y0;
     IF nw > 0 THEN
       n := 1;
       FOR i := 0 TO nw - 1 DO
-        AddPoint(wx[i], wy[i], i = 0 AND v0, TRUE);
+        AddPoint(sp^[2 * (i)], sp^[2 * (i) + 1], i = 0 AND v0, TRUE);
       END_FOR;
       AddPoint(x1, y1, NOT v1, FALSE);
+    ELSIF Routing = HMI_PIPE_ROUTING#Straight THEN
+      rp^[2] := x1;
+      rp^[3] := y1;
+      n := 2;
     ELSE
       st := Thickness * 4;
       sx0 := PortStep(d0, FALSE);
@@ -1227,15 +1291,15 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
       AddPoint(x1, y1, FALSE, FALSE);
       Simplify();
     END_IF;
-    Left := px[0];
-    Top := py[0];
-    x2 := px[0];
-    y2 := py[0];
+    Left := rp^[2 * (0)];
+    Top := rp^[2 * (0) + 1];
+    x2 := rp^[2 * (0)];
+    y2 := rp^[2 * (0) + 1];
     FOR i := 1 TO n - 1 DO
-      Left := MIN(Left, px[i]);
-      Top := MIN(Top, py[i]);
-      x2 := MAX(x2, px[i]);
-      y2 := MAX(y2, py[i]);
+      Left := MIN(Left, rp^[2 * (i)]);
+      Top := MIN(Top, rp^[2 * (i) + 1]);
+      x2 := MAX(x2, rp^[2 * (i)]);
+      y2 := MAX(y2, rp^[2 * (i) + 1]);
     END_FOR;
     Width := x2 - Left + Thickness;
     Height := y2 - Top + Thickness;
@@ -1256,21 +1320,31 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     IF I <= 0 OR I >= n - 1 THEN
       RETURN;
     END_IF;
-    IF (px[I - 1] = px[I] AND px[I] = px[I + 1]) OR (py[I - 1] = py[I] AND py[I] = py[I + 1]) THEN
+    IF (rp^[2 * (I - 1)] <> rp^[2 * (I)] AND rp^[2 * (I - 1) + 1] <> rp^[2 * (I) + 1])
+      OR (rp^[2 * (I)] <> rp^[2 * (I + 1)] AND rp^[2 * (I) + 1] <> rp^[2 * (I + 1) + 1]) THEN
       RETURN;
     END_IF;
-    lin := ABS(px[I] - px[I - 1]) + ABS(py[I] - py[I - 1]);
-    lout := ABS(px[I + 1] - px[I]) + ABS(py[I + 1] - py[I]);
+    IF (rp^[2 * (I - 1)] = rp^[2 * (I)] AND rp^[2 * (I)] = rp^[2 * (I + 1)]) OR (rp^[2 * (I - 1) + 1] = rp^[2 * (I) + 1] AND rp^[2 * (I) + 1] = rp^[2 * (I + 1) + 1]) THEN
+      RETURN;
+    END_IF;
+    lin := ABS(rp^[2 * (I)] - rp^[2 * (I - 1)]) + ABS(rp^[2 * (I) + 1] - rp^[2 * (I - 1) + 1]);
+    lout := ABS(rp^[2 * (I + 1)] - rp^[2 * (I)]) + ABS(rp^[2 * (I + 1) + 1] - rp^[2 * (I) + 1]);
     BendRadius := MAX(0, MIN(Thickness * 2, MIN(lin / 2, lout / 2)));
+  END_METHOD
+  (* Whether segment A or segment B is neither level nor upright. *)
+  METHOD PRIVATE Slanted : BOOL
+    VAR_INPUT A, B : INT; END_VAR
+    Slanted := (rp^[2 * (A)] <> rp^[2 * (A + 1)] AND rp^[2 * (A) + 1] <> rp^[2 * (A + 1) + 1])
+      OR (rp^[2 * (B)] <> rp^[2 * (B + 1)] AND rp^[2 * (B) + 1] <> rp^[2 * (B + 1) + 1]);
   END_METHOD
   (* Direction of travel from point I to point I + 1, in the arc angles of HMI_Arc: 0 right, 90 down, 180 left, 270 up. *)
   METHOD PRIVATE Heading : DINT
     VAR_INPUT I : INT; END_VAR
-    IF px[I + 1] > px[I] THEN
+    IF rp^[2 * (I + 1)] > rp^[2 * (I)] THEN
       Heading := 0;
-    ELSIF py[I + 1] > py[I] THEN
+    ELSIF rp^[2 * (I + 1) + 1] > rp^[2 * (I) + 1] THEN
       Heading := 90;
-    ELSIF px[I + 1] < px[I] THEN
+    ELSIF rp^[2 * (I + 1)] < rp^[2 * (I)] THEN
       Heading := 180;
     ELSE
       Heading := 270;
@@ -1284,10 +1358,10 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     hout := Heading(I);
     din := SEL(hin = 0, SEL(hin = 180, 0, -1), 1);
     dout := SEL(hout = 0, SEL(hout = 180, 0, -1), 1);
-    cx := px[I] - din * R + dout * R;
+    cx := rp^[2 * (I)] - din * R + dout * R;
     din := SEL(hin = 90, SEL(hin = 270, 0, -1), 1);
     dout := SEL(hout = 90, SEL(hout = 270, 0, -1), 1);
-    cy := py[I] - din * R + dout * R;
+    cy := rp^[2 * (I) + 1] - din * R + dout * R;
     IF (hout - hin + 360) MOD 360 = 90 THEN
       a := (hout + 180) MOD 360;
     ELSE
@@ -1302,19 +1376,19 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     VAR_INPUT I : INT; C : UDINT; T0, T1 : DINT; END_VAR
     VAR q : POINTER TO HmiPipe; j, k, hn : INT; r, a, b, lane, cx, cy, qa, qb, t, sx, sy, ex, ey, dx, dy : DINT;
       horizontal : BOOL; hops : ARRAY[0..7] OF DINT; END_VAR
-    horizontal := py[I] = py[I + 1];
-    dx := SEL(px[I + 1] > px[I], SEL(px[I + 1] < px[I], 0, -1), 1);
-    dy := SEL(py[I + 1] > py[I], SEL(py[I + 1] < py[I], 0, -1), 1);
-    sx := px[I] + dx * T0;
-    sy := py[I] + dy * T0;
-    ex := px[I + 1] - dx * T1;
-    ey := py[I + 1] - dy * T1;
+    horizontal := rp^[2 * (I) + 1] = rp^[2 * (I + 1) + 1];
+    dx := SEL(rp^[2 * (I + 1)] > rp^[2 * (I)], SEL(rp^[2 * (I + 1)] < rp^[2 * (I)], 0, -1), 1);
+    dy := SEL(rp^[2 * (I + 1) + 1] > rp^[2 * (I) + 1], SEL(rp^[2 * (I + 1) + 1] < rp^[2 * (I) + 1], 0, -1), 1);
+    sx := rp^[2 * (I)] + dx * T0;
+    sy := rp^[2 * (I) + 1] + dy * T0;
+    ex := rp^[2 * (I + 1)] - dx * T1;
+    ey := rp^[2 * (I + 1) + 1] - dy * T1;
     r := HopRadius();
     hn := 0;
-    IF horizontal OR px[I] = px[I + 1] THEN
+    IF horizontal OR rp^[2 * (I)] = rp^[2 * (I + 1)] THEN
       a := SEL(horizontal, MIN(sy, ey), MIN(sx, ex));
       b := SEL(horizontal, MAX(sy, ey), MAX(sx, ex));
-      lane := SEL(horizontal, px[I], py[I]);
+      lane := SEL(horizontal, rp^[2 * (I)], rp^[2 * (I) + 1]);
       q := Before;
       WHILE q <> 0 AND hn < 8 DO
         FOR j := 0 TO q^.PointCount() - 2 DO
@@ -1322,7 +1396,7 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
             cx := q^.PointX(j);
             qa := MIN(q^.PointY(j), q^.PointY(j + 1));
             qb := MAX(q^.PointY(j), q^.PointY(j + 1));
-            IF q^.PointX(j + 1) = cx AND cx > a + r AND cx < b - r AND py[I] > qa + r AND py[I] < qb - r AND hn < 8 THEN
+            IF q^.PointX(j + 1) = cx AND cx > a + r AND cx < b - r AND rp^[2 * (I) + 1] > qa + r AND rp^[2 * (I) + 1] < qb - r AND hn < 8 THEN
               hops[hn] := cx;
               hn := hn + 1;
             END_IF;
@@ -1330,7 +1404,7 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
             cy := q^.PointY(j);
             qa := MIN(q^.PointX(j), q^.PointX(j + 1));
             qb := MAX(q^.PointX(j), q^.PointX(j + 1));
-            IF q^.PointY(j + 1) = cy AND cy > a + r AND cy < b - r AND px[I] > qa + r AND px[I] < qb - r AND hn < 8 THEN
+            IF q^.PointY(j + 1) = cy AND cy > a + r AND cy < b - r AND rp^[2 * (I)] > qa + r AND rp^[2 * (I)] < qb - r AND hn < 8 THEN
               hops[hn] := cy;
               hn := hn + 1;
             END_IF;
@@ -1378,7 +1452,7 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     END_IF;
     IF DesignMode() THEN
       FOR i := 0 TO n - 1 DO
-        RecordBounds(-(1000000 + Id * 32 + INT_TO_DINT(i)), px[i], py[i], 0, 0, FALSE);
+        RecordBounds(-(1000000 + Id * 512 + INT_TO_DINT(i)), rp^[2 * (i)], rp^[2 * (i) + 1], 0, 0, FALSE);
       END_FOR;
     END_IF;
     c := SEL(Value, OffColor, OnColor);
@@ -1386,14 +1460,22 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
       DrawSegment(i, c, BendRadius(i), BendRadius(i + 1));
       IF BendRadius(i) > 0 THEN
         DrawBend(i, BendRadius(i), c);
+      ELSIF i > 0 THEN
+        IF Slanted(i - 1, i) THEN
+          HMI_FillCircle(rp^[2 * (i)], rp^[2 * (i) + 1], (Thickness + 1) / 2, c);
+        END_IF;
       END_IF;
     END_FOR;
     IF Value AND Animate THEN
       ph := UDINT_TO_DINT(HMI_TimeMs() / 40 MOD 20);
       FOR i := 0 TO n - 2 DO
-        dx := px[i + 1] - px[i];
-        dy := py[i + 1] - py[i];
+        dx := rp^[2 * (i + 1)] - rp^[2 * (i)];
+        dy := rp^[2 * (i + 1) + 1] - rp^[2 * (i) + 1];
         len := ABS(dx) + ABS(dy);
+        IF dx <> 0 AND dy <> 0 THEN
+          len := REAL_TO_DINT(SQRT(DINT_TO_REAL(dx) * DINT_TO_REAL(dx) + DINT_TO_REAL(dy) * DINT_TO_REAL(dy)));
+        END_IF;
+        len := MAX(len, 1);
         t0 := BendRadius(i);
         t1 := len - BendRadius(i + 1);
         s := ph;
@@ -1401,7 +1483,7 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
           IF s + 7 > t0 THEN
             a := MAX(s, t0);
             b := MIN(s + 7, t1);
-            HMI_Line(px[i] + dx * a / len, py[i] + dy * a / len, px[i] + dx * b / len, py[i] + dy * b / len,
+            HMI_Line(rp^[2 * (i)] + dx * a / len, rp^[2 * (i) + 1] + dy * a / len, rp^[2 * (i)] + dx * b / len, rp^[2 * (i) + 1] + dy * b / len,
               MAX(1, Thickness / 2), HMI_Alpha(COLOR.White, 70));
           END_IF;
           s := s + 20;

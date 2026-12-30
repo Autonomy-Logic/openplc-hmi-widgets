@@ -281,8 +281,8 @@ popup_dialog_start_down page=18 dl=1c97e6b0de0d7749 status=0 run=1 held=0 clicks
 popup_dialog_start_up page=18 dl=1c97e6b0de0d7749 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
 popup_dialog_closed page=18 dl=1c97e6b0de0d7749 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
 popup_dialog open=0 result=2 answers=1
-free_0 page=19 dl=0373e13a29d4002b status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
-free_near page=19 dl=0373e13a29d4002b status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=5e3f9309666e68da
+free_0 page=19 dl=070f575041bd1e29 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+free_near page=19 dl=130406e1ad112f2b status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=aefc4aa9be2f3c23
 free far=0 near x=52 y=42 w=100 h=40
-free_far page=19 dl=a0b4f8152324122f status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=806159c5a3d4e3dc
+free_far page=19 dl=3178da04270a19cc status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=20b7385dce954652
 free far=1 near x=52 y=42 w=100 h=40
