@@ -94,6 +94,9 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
     ScaleK : DINT := 1000;
     (* The next child of the element's container, and its neighbours in the screen's drawing order. *)
     KidNext, DrawNext, DrawPrev : POINTER TO HmiElement;
+    (* In a container's or widget's list of children, and in a screen's drawing order: an element is in one of each
+       at most. *)
+    InKids, InDrawn : BOOL;
     (* The widget this element is a part of; NULL for an element of a screen. *)
     Owner : POINTER TO HmiElement;
   END_VAR
@@ -423,6 +426,22 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
     KidNext := Element;
     SetNextKid := TRUE;
   END_METHOD
+  METHOD INTERNAL IsKid : BOOL
+    IsKid := InKids;
+  END_METHOD
+  METHOD INTERNAL SetKid : BOOL
+    VAR_INPUT Kept : BOOL; END_VAR
+    InKids := Kept;
+    SetKid := TRUE;
+  END_METHOD
+  METHOD INTERNAL IsDrawn : BOOL
+    IsDrawn := InDrawn;
+  END_METHOD
+  METHOD INTERNAL SetDrawn : BOOL
+    VAR_INPUT Kept : BOOL; END_VAR
+    InDrawn := Kept;
+    SetDrawn := TRUE;
+  END_METHOD
   METHOD INTERNAL NextDrawn : POINTER TO HmiElement
     NextDrawn := DrawNext;
   END_METHOD
@@ -585,7 +604,7 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
       ApplyFrame();
       ClipToFrame();
     END_IF;
-    RecordBounds(Id, Left, Top, Width, Height, TakesInput() AND Enabled);
+    RecordBounds(Id, Left, Top, Width, Height, TakesInput() AND Usable());
     IF ShowPorts AND DesignMode() THEN
       FOR p := 0 TO PortCount() - 1 DO
         port := PortAt(p);
@@ -601,11 +620,6 @@ FUNCTION_BLOCK ABSTRACT HmiElement IMPLEMENTS IHmiElement
     END_IF;
   END_METHOD
   METHOD INTERNAL HandleInput : BOOL
-    IF Owner <> 0 THEN
-      IF NOT Shown() OR NOT Usable() THEN
-        RETURN;
-      END_IF;
-    END_IF;
     IF Framed THEN
       ApplyFrame();
     END_IF;

@@ -297,3 +297,11 @@ twin_tap_down page=19 dl=41a3b4077935569d status=0 run=1 held=0 clicks=1 pump=1 
 twin_tap_up page=19 dl=daf55ca7e38abf75 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
 twin_on page=19 dl=3f7fcf98915dffae status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=e07b38c5bacccc3d
 twin hits=1 on=1
+twin_lock_down page=19 dl=ffcedc8f78392995 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+twin_lock_up page=19 dl=5ca4290aee291329 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+twin_locked page=19 dl=f41caa93b66c8b41 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2 raster=0 px=1cb27cd07e56586f
+twin_locked_2 page=19 dl=253616e8f2174df2 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+twin_dead_down page=19 dl=bbf49deaaf3c0fa4 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+twin_dead_up page=19 dl=193780a066dfa66c status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+twin_dead_after page=19 dl=44843fd522688515 status=0 run=1 held=0 clicks=1 pump=1 valve=1 speed=120.00 setpoint=100.000 name='PUMP STATION' shows=2 hides=2
+twin locked hits=2 twice_refused=1

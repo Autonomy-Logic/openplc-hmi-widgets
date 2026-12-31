@@ -14,6 +14,9 @@ VAR_GLOBAL
   Hoa : INT;
   TwinOn : BOOL;
   TwinHits : DINT;
+  (* The screen disables Big when its button is hit; Near is attached a second time. *)
+  TwinLock : BOOL;
+  TwiceRefused : BOOL;
   Batch : REAL := 250.0;
   Dial : REAL := 40.0;
 END_VAR
@@ -932,6 +935,7 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
     VAR i : INT; END_VAR
     Attach(ADR(Plant), 0);
     Attach(ADR(Near), ADR(Plant));
+    TwiceRefused := NOT Attach(ADR(Near), ADR(Plant));
     Attach(ADR(Far), ADR(Plant));
     Attach(ADR(A), ADR(Plant));
     Attach(ADR(B), ADR(Plant));
@@ -954,6 +958,9 @@ FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
   IF Big.Hit THEN
     TwinHits := TwinHits + 1;
     TwinOn := NOT TwinOn;
+    IF TwinLock THEN
+      Big.Enabled := FALSE;
+    END_IF;
   END_IF;
   Small.On := TwinOn;
   Big.On := TwinOn;

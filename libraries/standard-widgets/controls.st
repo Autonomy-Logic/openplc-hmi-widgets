@@ -37,7 +37,7 @@ FUNCTION_BLOCK HmiButton EXTENDS HmiElement
   METHOD PROTECTED OVERRIDE Input : BOOL
     Clicked := FALSE;
     Changed := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       Changed := Pressed;
       Pressed := FALSE;
       RETURN;
@@ -56,7 +56,7 @@ FUNCTION_BLOCK HmiButton EXTENDS HmiElement
   METHOD PROTECTED OVERRIDE Draw : BOOL
     VAR c : UDINT; END_VAR
     c := AccentColor;
-    IF NOT Enabled THEN
+    IF NOT Usable() THEN
       c := COLOR.Border;
     ELSIF Pressed THEN
       c := HMI_Alpha(AccentColor, 75);
@@ -97,7 +97,7 @@ FUNCTION_BLOCK HmiSwitch EXTENDS HmiElement
   METHOD PROTECTED OVERRIDE Input : BOOL
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -113,7 +113,7 @@ FUNCTION_BLOCK HmiSwitch EXTENDS HmiElement
     tx := Left + Width - Sc(52);
     ty := Top + (Height - Sc(28)) / 2;
     c := SEL(Value, OffColor, OnColor);
-    IF NOT Enabled THEN
+    IF NOT Usable() THEN
       c := HMI_Alpha(c, 50);
     END_IF;
     HMI_FillRect(tx, ty, Sc(52), Sc(28), Sc(14), c);
@@ -191,7 +191,7 @@ FUNCTION_BLOCK HmiSlider EXTENDS HmiElement
     VAR v : REAL; END_VAR
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       dragging := FALSE;
       RETURN;
     END_IF;
@@ -293,7 +293,7 @@ FUNCTION_BLOCK HmiNumericInput EXTENDS HmiElement
       Changed := NewValue = HMI_ParseReal(entry, 1.0) AND NewValue >= MIN(MinValue, MaxValue)
         AND NewValue <= MAX(MinValue, MaxValue);
     END_IF;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -312,7 +312,7 @@ FUNCTION_BLOCK HmiNumericInput EXTENDS HmiElement
     END_IF;
     HMI_Text(Left + Sc(10), Top + Sc(6), Caption, Sc(12), HMI_FONT#Regular, HMI_ALIGN#Left, COLOR.TextMuted);
     HMI_TextBox(Left + Sc(10), Top + Sc(22), Width - Sc(20), Height - Sc(28), HMI_FormatValue(Value, Decimals, Unit),
-      Sc(18), HMI_FONT#Bold, HMI_ALIGN#Right, HMI_VALIGN#Middle, SEL(Enabled, COLOR.TextMuted, COLOR.Text));
+      Sc(18), HMI_FONT#Bold, HMI_ALIGN#Right, HMI_VALIGN#Middle, SEL(Usable(), COLOR.TextMuted, COLOR.Text));
     Draw := TRUE;
   END_METHOD
 END_FUNCTION_BLOCK
@@ -350,7 +350,7 @@ FUNCTION_BLOCK HmiTextInput EXTENDS HmiElement
       NewValue := HMI_Truncate(KeyboardText(), MaxLength);
       Changed := TRUE;
     END_IF;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -371,7 +371,7 @@ FUNCTION_BLOCK HmiTextInput EXTENDS HmiElement
     HMI_Clip(Left + Sc(10), Top + Sc(22), Width - Sc(20), Height - Sc(26));
     IF LEN(Value) > 0 THEN
       HMI_TextBox(Left + Sc(10), Top + Sc(22), Width - Sc(20), Height - Sc(28), Value, Sc(16), HMI_FONT#Regular,
-        HMI_ALIGN#Left, HMI_VALIGN#Middle, SEL(Enabled, COLOR.TextMuted, COLOR.Text));
+        HMI_ALIGN#Left, HMI_VALIGN#Middle, SEL(Usable(), COLOR.TextMuted, COLOR.Text));
     ELSE
       HMI_TextBox(Left + Sc(10), Top + Sc(22), Width - Sc(20), Height - Sc(28), Placeholder, Sc(16), HMI_FONT#Regular,
         HMI_ALIGN#Left, HMI_VALIGN#Middle, COLOR.TextMuted);
@@ -410,7 +410,7 @@ FUNCTION_BLOCK HmiToggleButton EXTENDS HmiElement
   METHOD PROTECTED OVERRIDE Input : BOOL
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -432,7 +432,7 @@ FUNCTION_BLOCK HmiToggleButton EXTENDS HmiElement
       dot := COLOR.Border;
       tc := COLOR.TextMuted;
     END_IF;
-    IF NOT Enabled THEN
+    IF NOT Usable() THEN
       fill := HMI_Alpha(fill, 50);
     END_IF;
     HMI_FillRect(Left, Top, Width, Height, Sc(Radius), fill);
@@ -474,7 +474,7 @@ FUNCTION_BLOCK HmiLampButton EXTENDS HmiElement
   METHOD PROTECTED OVERRIDE Input : BOOL
     Clicked := FALSE;
     Changed := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       Changed := Pressed;
       Pressed := FALSE;
       RETURN;
@@ -505,7 +505,7 @@ FUNCTION_BLOCK HmiLampButton EXTENDS HmiElement
       face := SEL(Pressed, COLOR.Surface, COLOR.Fill);
       tc := COLOR.Text;
     END_IF;
-    IF NOT Enabled THEN
+    IF NOT Usable() THEN
       face := HMI_Alpha(face, 50);
     END_IF;
     HMI_FillCircle(cx, cy, ri, face);
@@ -561,7 +561,7 @@ FUNCTION_BLOCK HmiSelector EXTENDS HmiElement
     VAR v : INT; END_VAR
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -604,7 +604,7 @@ FUNCTION_BLOCK HmiSelector EXTENDS HmiElement
     a := Angle(Value);
     dx := HMI_Sin(a, kr - Sc(3));
     dy := HMI_Cos(a, kr - Sc(3));
-    HMI_Line(cx - dx, cy + dy, cx + dx, cy - dy, MAX(kr / 2, Sc(4)), SEL(Enabled, HMI_Alpha(KnobColor, 50), KnobColor));
+    HMI_Line(cx - dx, cy + dy, cx + dx, cy - dy, MAX(kr / 2, Sc(4)), SEL(Usable(), HMI_Alpha(KnobColor, 50), KnobColor));
     HMI_Line(cx + HMI_Sin(a, kr / 4), cy - HMI_Cos(a, kr / 4), cx + HMI_Sin(a, kr * 3 / 4), cy - HMI_Cos(a, kr * 3 / 4),
       MAX(kr / 7, Sc(2)), COLOR.Surface);
     Draw := TRUE;
@@ -649,7 +649,7 @@ FUNCTION_BLOCK HmiOptionButtons EXTENDS HmiElement
     VAR v : INT; END_VAR
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -666,7 +666,7 @@ FUNCTION_BLOCK HmiOptionButtons EXTENDS HmiElement
   METHOD PROTECTED OVERRIDE Draw : BOOL
     VAR i, n : INT; x, w : DINT; sel : BOOL; c : UDINT; END_VAR
     n := Count();
-    c := SEL(Enabled, HMI_Alpha(AccentColor, 50), AccentColor);
+    c := SEL(Usable(), HMI_Alpha(AccentColor, 50), AccentColor);
     HMI_FillRect(Left, Top, Width, Height, Sc(8), COLOR.Surface);
     HMI_StrokeRect(Left, Top, Width, Height, Sc(8), Sc(1), COLOR.Border);
     FOR i := 0 TO n - 1 DO
@@ -751,7 +751,7 @@ FUNCTION_BLOCK HmiDropDown EXTENDS HmiElement
       Changed := picked <> Value;
       picked := -1;
     END_IF;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -813,7 +813,7 @@ FUNCTION_BLOCK HmiDropDown EXTENDS HmiElement
     END_IF;
     HMI_Text(Left + Sc(10), Top + Sc(6), Caption, Sc(12), HMI_FONT#Regular, HMI_ALIGN#Left, COLOR.TextMuted);
     HMI_TextBox(Left + Sc(10), Top + Sc(22), Width - Sc(40), Height - Sc(28), HMI_ListItem(Options, Value), Sc(16),
-      HMI_FONT#Regular, HMI_ALIGN#Left, HMI_VALIGN#Middle, SEL(Enabled, COLOR.TextMuted, COLOR.Text));
+      HMI_FONT#Regular, HMI_ALIGN#Left, HMI_VALIGN#Middle, SEL(Usable(), COLOR.TextMuted, COLOR.Text));
     cx := Left + Width - Sc(18);
     cy := Top + Sc(22) + (Height - Sc(28)) / 2;
     IF PopupOpen() THEN
@@ -908,7 +908,7 @@ FUNCTION_BLOCK HmiStepper EXTENDS HmiElement
   METHOD PROTECTED OVERRIDE Input : BOOL
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       held := 0;
       RETURN;
     END_IF;
@@ -952,10 +952,10 @@ FUNCTION_BLOCK HmiStepper EXTENDS HmiElement
     END_IF;
     minus := SEL(held = -1, COLOR.Fill, COLOR.Border);
     plus := SEL(held = 1, AccentColor, HMI_Alpha(AccentColor, 75));
-    IF NOT Enabled OR shown <= MinValue THEN
+    IF NOT Usable() OR shown <= MinValue THEN
       minus := HMI_Alpha(COLOR.Fill, 50);
     END_IF;
-    IF NOT Enabled OR shown >= MaxValue THEN
+    IF NOT Usable() OR shown >= MaxValue THEN
       plus := HMI_Alpha(AccentColor, 40);
     END_IF;
     HMI_FillRect(Left, y, s, s, Sc(8), minus);
@@ -969,7 +969,7 @@ FUNCTION_BLOCK HmiStepper EXTENDS HmiElement
     HMI_FillRect(Left + s + Sc(4), y, Width - s * 2 - Sc(8), s, Sc(6), COLOR.Surface);
     HMI_StrokeRect(Left + s + Sc(4), y, Width - s * 2 - Sc(8), s, Sc(6), Sc(1), COLOR.Border);
     HMI_TextBox(Left + s + Sc(4), y, Width - s * 2 - Sc(8), s, HMI_FormatValue(shown, Decimals, Unit), Sc(16),
-      HMI_FONT#Bold, HMI_ALIGN#Center, HMI_VALIGN#Middle, SEL(Enabled, COLOR.TextMuted, COLOR.Text));
+      HMI_FONT#Bold, HMI_ALIGN#Center, HMI_VALIGN#Middle, SEL(Usable(), COLOR.TextMuted, COLOR.Text));
     Draw := TRUE;
   END_METHOD
 END_FUNCTION_BLOCK
@@ -1052,7 +1052,7 @@ FUNCTION_BLOCK HmiKnob EXTENDS HmiElement
     VAR v : REAL; END_VAR
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       dragging := FALSE;
       RETURN;
     END_IF;
@@ -1097,7 +1097,7 @@ FUNCTION_BLOCK HmiKnob EXTENDS HmiElement
     r := Radius();
     th := MAX(r / 7, Sc(4));
     ri := r * 7 / 10;
-    c := SEL(Enabled, HMI_Alpha(AccentColor, 50), AccentColor);
+    c := SEL(Usable(), HMI_Alpha(AccentColor, 50), AccentColor);
     HMI_Arc(cx, cy, r - th / 2, th, 135, 405, COLOR.Fill);
     IF pm > 0 THEN
       HMI_Arc(cx, cy, r - th / 2, th, 135, 135 + 270 * pm / 1000, c);
@@ -1144,7 +1144,7 @@ FUNCTION_BLOCK HmiCheckBox EXTENDS HmiElement
   METHOD PROTECTED OVERRIDE Input : BOOL
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -1159,7 +1159,7 @@ FUNCTION_BLOCK HmiCheckBox EXTENDS HmiElement
     VAR x, y : DINT; c : UDINT; END_VAR
     x := Left + Sc(1);
     y := Top + Height / 2 - Sc(11);
-    c := SEL(Enabled, HMI_Alpha(AccentColor, 50), AccentColor);
+    c := SEL(Usable(), HMI_Alpha(AccentColor, 50), AccentColor);
     IF Value THEN
       HMI_FillRect(x, y, Sc(22), Sc(22), Sc(5), c);
       HMI_Line(x + Sc(5), y + Sc(11), x + Sc(9), y + Sc(15), Sc(3), COLOR.OnAccent);
@@ -1169,7 +1169,7 @@ FUNCTION_BLOCK HmiCheckBox EXTENDS HmiElement
       HMI_StrokeRect(x, y, Sc(22), Sc(22), Sc(5), Sc(1), COLOR.Border);
     END_IF;
     HMI_TextBox(Left + Sc(32), Top, Width - Sc(32), Height, Caption, Sc(15), HMI_FONT#Regular, HMI_ALIGN#Left,
-      HMI_VALIGN#Middle, SEL(Enabled, COLOR.TextMuted, COLOR.Text));
+      HMI_VALIGN#Middle, SEL(Usable(), COLOR.TextMuted, COLOR.Text));
     Draw := TRUE;
   END_METHOD
 END_FUNCTION_BLOCK

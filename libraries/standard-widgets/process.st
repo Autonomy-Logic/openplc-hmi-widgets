@@ -72,7 +72,7 @@ FUNCTION_BLOCK HmiPump EXTENDS HmiSymbol
   METHOD PROTECTED OVERRIDE Input : BOOL
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -341,7 +341,7 @@ FUNCTION_BLOCK HmiValve EXTENDS HmiSymbol
   METHOD PROTECTED OVERRIDE Input : BOOL
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -418,7 +418,7 @@ FUNCTION_BLOCK HmiMotor EXTENDS HmiSymbol
   METHOD PROTECTED OVERRIDE Input : BOOL
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -741,7 +741,7 @@ FUNCTION_BLOCK HmiThreeWayValve EXTENDS HmiSymbol
   METHOD PROTECTED OVERRIDE Input : BOOL
     Changed := FALSE;
     Clicked := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     IF HMI_PtrPressed() AND PointerOver() THEN
@@ -1039,6 +1039,8 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     ownShape : ARRAY[0..15] OF DINT;
     rp, sp, givenRoute, givenShape : POINTER TO HMI_PIPE_TABLE;
     n, rcap, givenRouteCap : INT;
+    (* Route slots AddPoint keeps free: one for the target port until that point is added. *)
+    reserve : INT;
     nw, scap, givenShapeCap, givenShapeN : INT;
     parsedPath : STRING(160);
     parsed : BOOL;
@@ -1062,7 +1064,8 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     parsed := FALSE;
     SetTables := TRUE;
   END_METHOD
-  (* Points this frame's tables: the build's when given, else the pipe's own. *)
+  (* Points this frame's tables: the build's when given, else the pipe's own. A written Path is read into the pipe's
+     own shape table, so the build's points are never overwritten. *)
   METHOD PRIVATE UseTables : BOOL
     IF givenRoute <> 0 AND givenRouteCap > 1 THEN
       rp := givenRoute;
@@ -1071,7 +1074,7 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
       rp := ADR(ownRoute);
       rcap := 20;
     END_IF;
-    IF givenShape <> 0 AND givenShapeCap > 0 THEN
+    IF givenShape <> 0 AND givenShapeCap > 0 AND LEN(Path) = 0 THEN
       sp := givenShape;
       scap := givenShapeCap;
     ELSE
@@ -1140,28 +1143,31 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
      curve. *)
   METHOD PRIVATE AddPoint : BOOL
     VAR_INPUT X, Y : DINT; Vertical, Snap : BOOL; END_VAR
+    VAR elbow : BOOL; END_VAR
     IF n + 1 > rcap THEN
       RETURN;
     END_IF;
-    IF Routing = HMI_PIPE_ROUTING#Straight AND nw > 0 THEN
-      rp^[2 * n] := X;
-      rp^[2 * n + 1] := Y;
-      n := n + 1;
-      AddPoint := TRUE;
-      RETURN;
-    END_IF;
-    IF Snap AND n > 0 THEN
-      IF ABS(X - rp^[2 * (n - 1)]) < Thickness THEN
-        X := rp^[2 * (n - 1)];
+    IF Routing <> HMI_PIPE_ROUTING#Straight OR nw = 0 THEN
+      IF Snap AND n > 0 THEN
+        IF ABS(X - rp^[2 * (n - 1)]) < Thickness THEN
+          X := rp^[2 * (n - 1)];
+        END_IF;
+        IF ABS(Y - rp^[2 * (n - 1) + 1]) < Thickness THEN
+          Y := rp^[2 * (n - 1) + 1];
+        END_IF;
       END_IF;
-      IF ABS(Y - rp^[2 * (n - 1) + 1]) < Thickness THEN
-        Y := rp^[2 * (n - 1) + 1];
+      IF n > 0 THEN
+        elbow := rp^[2 * (n - 1)] <> X AND rp^[2 * (n - 1) + 1] <> Y;
       END_IF;
     END_IF;
-    IF n + 2 > rcap THEN
-      RETURN;
+    IF n + 1 + BOOL_TO_INT(elbow) + reserve > rcap THEN
+      IF reserve > 0 THEN
+        RETURN;
+      END_IF;
+      (* The last point always fits: without room for its elbow it is joined by a direct segment. *)
+      elbow := FALSE;
     END_IF;
-    IF n > 0 AND rp^[2 * (n - 1)] <> X AND rp^[2 * (n - 1) + 1] <> Y THEN
+    IF elbow THEN
       rp^[2 * (n)] := SEL(Vertical, X, rp^[2 * (n - 1)]);
       rp^[2 * (n) + 1] := SEL(Vertical, rp^[2 * (n - 1) + 1], Y);
       n := n + 1;
@@ -1234,9 +1240,11 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
     rp^[2 * (0) + 1] := y0;
     IF nw > 0 THEN
       n := 1;
+      reserve := 1;
       FOR i := 0 TO nw - 1 DO
         AddPoint(sp^[2 * (i)], sp^[2 * (i) + 1], i = 0 AND v0, TRUE);
       END_FOR;
+      reserve := 0;
       AddPoint(x1, y1, NOT v1, FALSE);
     ELSIF Routing = HMI_PIPE_ROUTING#Straight THEN
       rp^[2] := x1;
@@ -1253,6 +1261,7 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
       qx1 := x1 + sx1 * st;
       qy1 := y1 + sy1 * st;
       n := 1;
+      reserve := 1;
       AddPoint(qx0, qy0, FALSE, FALSE);
       IF v0 AND v1 THEN
         m := (qy0 + qy1) / 2;
@@ -1288,6 +1297,7 @@ FUNCTION_BLOCK HmiPipe EXTENDS HmiElement
         END_IF;
       END_IF;
       AddPoint(qx1, qy1, FALSE, FALSE);
+      reserve := 0;
       AddPoint(x1, y1, FALSE, FALSE);
       Simplify();
     END_IF;

@@ -17,11 +17,15 @@ FUNCTION_BLOCK ABSTRACT HmiContainer EXTENDS HmiElement
     VAR_INPUT Child : POINTER TO HmiElement; END_VAR
     AddChild := InsertChild(Child, NULL);
   END_METHOD
-  (* Takes a child before Before, one of the children, or as the last one when Before is NULL. *)
+  (* Takes a child before Before, one of the children, or as the last one when Before is NULL. FALSE for an element
+     that is already a child or a part somewhere: it has to be let go first. *)
   METHOD INTERNAL InsertChild : BOOL
     VAR_INPUT Child, Before : POINTER TO HmiElement; END_VAR
     VAR c, prev : POINTER TO HmiElement; END_VAR
     IF Child = 0 THEN
+      RETURN;
+    END_IF;
+    IF Child^.IsKid() THEN
       RETURN;
     END_IF;
     prev := LastKid;
@@ -45,6 +49,7 @@ FUNCTION_BLOCK ABSTRACT HmiContainer EXTENDS HmiElement
     IF Before = 0 THEN
       LastKid := Child;
     END_IF;
+    Child^.SetKid(TRUE);
     N := N + 1;
     InsertChild := TRUE;
   END_METHOD
@@ -69,6 +74,7 @@ FUNCTION_BLOCK ABSTRACT HmiContainer EXTENDS HmiElement
       LastKid := prev;
     END_IF;
     c^.SetNextKid(NULL);
+    c^.SetKid(FALSE);
     N := N - 1;
     RemoveChild := TRUE;
   END_METHOD
@@ -391,7 +397,7 @@ FUNCTION_BLOCK HmiDiagram EXTENDS HmiContainer
     Place := TRUE;
   END_METHOD
   METHOD PROTECTED OVERRIDE Input : BOOL
-    IF NOT Visible THEN
+    IF NOT Shown() THEN
       panning := FALSE;
       RETURN;
     END_IF;
@@ -464,12 +470,16 @@ FUNCTION_BLOCK ABSTRACT HmiComposite EXTENDS HmiElement
     sh := H;
     DesignSize := TRUE;
   END_METHOD
-  (* Adds a part, drawn over the parts added before it. *)
+  (* Adds a part, drawn over the parts added before it. FALSE for an element that is already a part or a child. *)
   METHOD PROTECTED AddPart : BOOL
     VAR_INPUT Element : POINTER TO HmiElement; END_VAR
     IF Element = 0 THEN
       RETURN;
     END_IF;
+    IF Element^.IsKid() THEN
+      RETURN;
+    END_IF;
+    Element^.SetKid(TRUE);
     Element^.SetNextKid(NULL);
     IF PartLast = 0 THEN
       PartFirst := Element;

@@ -253,7 +253,9 @@ FUNCTION_BLOCK HmiScreen
         END_IF;
       END_WHILE;
     END_IF;
-    InsertItem(Element, spot);
+    IF NOT InsertItem(Element, spot) THEN
+      RETURN;
+    END_IF;
     Element^.SetId(NextId);
     NextId := NextId + 1;
     Adopt(Element);
@@ -263,13 +265,18 @@ FUNCTION_BLOCK HmiScreen
       Attach := Root.AddChild(Element);
     END_IF;
   END_METHOD
-  (* Puts an element in the drawing order before Before, one of its elements, or last when Before is NULL. *)
+  (* Puts an element in the drawing order before Before, one of its elements, or last when Before is NULL. FALSE for
+     an element that is already in a drawing order. *)
   METHOD INTERNAL InsertItem : BOOL
     VAR_INPUT Element, Before : POINTER TO HmiElement; END_VAR
     VAR prev : POINTER TO HmiElement; END_VAR
     IF Element = 0 THEN
       RETURN;
     END_IF;
+    IF Element^.IsDrawn() THEN
+      RETURN;
+    END_IF;
+    Element^.SetDrawn(TRUE);
     IF Before = 0 THEN
       prev := LastItem;
       LastItem := Element;
@@ -337,6 +344,10 @@ FUNCTION_BLOCK HmiScreen
     IF Element = 0 THEN
       RETURN;
     END_IF;
+    IF NOT Element^.IsDrawn() THEN
+      RETURN;
+    END_IF;
+    Element^.SetDrawn(FALSE);
     prev := Element^.PrevDrawn();
     next := Element^.NextDrawn();
     IF prev = 0 THEN

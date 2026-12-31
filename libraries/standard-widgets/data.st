@@ -179,7 +179,7 @@ FUNCTION_BLOCK HmiAlarmBanner EXTENDS HmiDataElement
   METHOD PROTECTED OVERRIDE Input : BOOL
     AckTop := FALSE;
     AckTopSeq := 0;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       RETURN;
     END_IF;
     Arrange();
@@ -403,7 +403,7 @@ FUNCTION_BLOCK HmiAlarmList EXTENDS HmiDataElement
     AckRow := -1;
     AckRowSeq := 0;
     AckAll := FALSE;
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       pressing := FALSE;
       RETURN;
     END_IF;
@@ -590,7 +590,7 @@ FUNCTION_BLOCK HmiEventLog EXTENDS HmiDataElement
     Arrange := TRUE;
   END_METHOD
   METHOD PROTECTED OVERRIDE Input : BOOL
-    IF NOT Visible OR NOT Enabled THEN
+    IF NOT Shown() OR NOT Usable() THEN
       pressing := FALSE;
       RETURN;
     END_IF;
@@ -1185,7 +1185,7 @@ FUNCTION_BLOCK HmiDialog EXTENDS HmiElement
     IF NOT Open THEN
       done := FALSE;
     END_IF;
-    SetPopup(Open AND NOT done AND Visible AND Enabled AND NOT DesignMode());
+    SetPopup(Open AND NOT done AND Shown() AND Usable() AND NOT DesignMode());
   END_METHOD
   METHOD PROTECTED OVERRIDE PopupInput : BOOL
     VAR b : INT; END_VAR

@@ -648,7 +648,16 @@ int main(int argc, char **argv) {
         }
         tap("twin_tap", kFreeBigGo);
         frame("twin_on", true);
-        std::printf("twin hits=%d on=%d\n", (int)strucpp::TWINHITS.get(), (int)strucpp::TWINON.get());
+        std::printf("twin hits=%d on=%d\n", (int)strucpp::TWINHITS.get(), (int)strucpp::TWINON.get());        /* The screen disables the widget on the hit: its button still drops Clicked, so one tap is one hit, and a
+           tap on the disabled widget's button is none. An element attached twice was refused. */
+        strucpp::TWINLOCK.set(true);
+        tap("twin_lock", kFreeBigGo);
+        frame("twin_locked", true);
+        frame("twin_locked_2");
+        tap("twin_dead", kFreeBigGo);
+        frame("twin_dead_after");
+        std::printf("twin locked hits=%d twice_refused=%d\n", (int)strucpp::TWINHITS.get(),
+                    (int)strucpp::TWICEREFUSED.get());
     }
     return 0;
 }
