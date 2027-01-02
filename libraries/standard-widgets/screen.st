@@ -197,8 +197,10 @@ FUNCTION_BLOCK HmiScreen
     Background : UDINT := COLOR.Background;
   END_VAR
   VAR
-    Items : ARRAY[0..255] OF POINTER TO HmiElement;
-    Count : INT;
+    (* The elements in drawing order, linked through the elements themselves. *)
+    FirstItem, LastItem : POINTER TO HmiElement;
+    (* Parts of widgets are numbered apart from the screen's elements, whose numbers the build knows. *)
+    NextPartId : DINT := 1048576;
     ThemeId : DINT;
     NextId : DINT;
     (* Containers without a Parent go into the screen's own horizontal stack, top to bottom. *)
@@ -228,51 +230,166 @@ FUNCTION_BLOCK HmiScreen
   METHOD PROTECTED WriteBack : BOOL
     WriteBack := TRUE;
   END_METHOD
-  (* Adds an element, drawn after the ones added before it, inside Parent or else the screen's own stack. *)
+  (* Adds an element, drawn after the ones added before it, inside Parent or else the screen's own stack. An underlay
+     is drawn right after its container and the underlays already there, under the container's other children. *)
   METHOD PROTECTED Attach : BOOL
     VAR_INPUT Element : POINTER TO HmiElement; Parent : POINTER TO HmiContainer; END_VAR
-    VAR slot, i : INT; END_VAR
-    IF Element = 0 OR Count >= 256 THEN
+    VAR spot : POINTER TO HmiElement; END_VAR
+    IF Element = 0 THEN
       RETURN;
     END_IF;
-    slot := Count;
     IF Element^.Underlay() THEN
-      slot := 0;
+      spot := FirstItem;
       IF Parent <> 0 THEN
-        FOR i := 0 TO Count - 1 DO
-          IF Items[i]^.ElementId() = Parent^.ElementId() THEN
-            slot := i + 1;
-          END_IF;
-        END_FOR;
+        IF ItemById(Parent^.ElementId()) <> 0 THEN
+          spot := Parent^.NextDrawn();
+        END_IF;
       END_IF;
-      i := slot;
-      slot := Count;
-      WHILE i < Count DO
-        IF NOT Items[i]^.Underlay() THEN
-          slot := i;
-          i := Count;
+      WHILE spot <> 0 DO
+        IF spot^.Underlay() THEN
+          spot := spot^.NextDrawn();
         ELSE
-          i := i + 1;
+          EXIT;
         END_IF;
       END_WHILE;
-      FOR i := Count TO slot + 1 BY -1 DO
-        Items[i] := Items[i - 1];
-      END_FOR;
     END_IF;
-    Items[slot] := Element;
-    Count := Count + 1;
+    IF NOT InsertItem(Element, spot) THEN
+      RETURN;
+    END_IF;
     Element^.SetId(NextId);
     NextId := NextId + 1;
+    Adopt(Element);
     IF Parent <> 0 THEN
       Attach := Parent^.AddChild(Element);
     ELSE
       Attach := Root.AddChild(Element);
     END_IF;
   END_METHOD
+  (* Puts an element in the drawing order before Before, one of its elements, or last when Before is NULL. FALSE for
+     an element that is already in a drawing order. *)
+  METHOD INTERNAL InsertItem : BOOL
+    VAR_INPUT Element, Before : POINTER TO HmiElement; END_VAR
+    VAR prev : POINTER TO HmiElement; END_VAR
+    IF Element = 0 THEN
+      RETURN;
+    END_IF;
+    IF Element^.IsDrawn() THEN
+      RETURN;
+    END_IF;
+    Element^.SetDrawn(TRUE);
+    IF Before = 0 THEN
+      prev := LastItem;
+      LastItem := Element;
+    ELSE
+      prev := Before^.PrevDrawn();
+      Before^.SetPrevDrawn(Element);
+    END_IF;
+    IF prev = 0 THEN
+      FirstItem := Element;
+    ELSE
+      prev^.SetNextDrawn(Element);
+    END_IF;
+    Element^.SetPrevDrawn(prev);
+    Element^.SetNextDrawn(Before);
+    InsertItem := TRUE;
+  END_METHOD
+  (* Builds an element of the drawing order that is made of parts and puts its parts right after it, each followed
+     by its own. *)
+  METHOD INTERNAL Adopt : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    VAR x, c, last, stop : POINTER TO HmiElement; END_VAR
+    IF Element = 0 THEN
+      RETURN;
+    END_IF;
+    stop := Element^.NextDrawn();
+    x := Element;
+    WHILE x <> 0 AND x <> stop DO
+      x^.Mount();
+      last := x;
+      c := x^.FirstPart();
+      WHILE c <> 0 DO
+        InsertItem(c, last^.NextDrawn());
+        c^.SetId(NextPartId);
+        NextPartId := NextPartId + 1;
+        c^.SetOwner(x);
+        last := c;
+        c := c^.NextKid();
+      END_WHILE;
+      x := x^.NextDrawn();
+    END_WHILE;
+    Adopt := TRUE;
+  END_METHOD
+  (* Takes the parts of an element out of the drawing order; the element stays. *)
+  METHOD INTERNAL Disown : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    VAR x, next : POINTER TO HmiElement; END_VAR
+    IF Element = 0 THEN
+      RETURN;
+    END_IF;
+    x := Element^.NextDrawn();
+    WHILE x <> 0 DO
+      IF NOT x^.PartOf(Element) THEN
+        EXIT;
+      END_IF;
+      next := x^.NextDrawn();
+      RemoveItem(x);
+      x := next;
+    END_WHILE;
+    Disown := TRUE;
+  END_METHOD
+  (* Takes an element of the drawing order out of it. *)
+  METHOD INTERNAL RemoveItem : BOOL
+    VAR_INPUT Element : POINTER TO HmiElement; END_VAR
+    VAR prev, next : POINTER TO HmiElement; END_VAR
+    IF Element = 0 THEN
+      RETURN;
+    END_IF;
+    IF NOT Element^.IsDrawn() THEN
+      RETURN;
+    END_IF;
+    Element^.SetDrawn(FALSE);
+    prev := Element^.PrevDrawn();
+    next := Element^.NextDrawn();
+    IF prev = 0 THEN
+      FirstItem := next;
+    ELSE
+      prev^.SetNextDrawn(next);
+    END_IF;
+    IF next = 0 THEN
+      LastItem := prev;
+    ELSE
+      next^.SetPrevDrawn(prev);
+    END_IF;
+    Element^.SetPrevDrawn(NULL);
+    Element^.SetNextDrawn(NULL);
+    RemoveItem := TRUE;
+  END_METHOD
+  (* The element numbered Id, NULL when the screen has none. *)
+  METHOD INTERNAL ItemById : POINTER TO HmiElement
+    VAR_INPUT Id : DINT; END_VAR
+    VAR e : POINTER TO HmiElement; END_VAR
+    e := FirstItem;
+    WHILE e <> 0 DO
+      IF e^.ElementId() = Id THEN
+        ItemById := e;
+        RETURN;
+      END_IF;
+      e := e^.NextDrawn();
+    END_WHILE;
+  END_METHOD
   METHOD PROTECTED Connect : BOOL
     VAR_INPUT Pipe : POINTER TO HmiPipe; Source, Target : POINTER TO HmiElement; Prior : POINTER TO HmiPipe; END_VAR
     IF Pipe <> 0 THEN
       Connect := Pipe^.Connect(Source, Target, Prior);
+    END_IF;
+  END_METHOD
+  (* Gives a pipe the tables the build made for it: its shape's points as x, y pairs, ShapeCount of them in room for
+     ShapeRoom, and room for RouteRoom route points. *)
+  METHOD PROTECTED PipeTables : BOOL
+    VAR_INPUT Pipe : POINTER TO HmiPipe; ShapeTable : POINTER TO HMI_PIPE_TABLE; ShapeCount, ShapeRoom : INT;
+      RouteTable : POINTER TO HMI_PIPE_TABLE; RouteRoom : INT; END_VAR
+    IF Pipe <> 0 THEN
+      PipeTables := Pipe^.SetTables(ShapeTable, ShapeCount, ShapeRoom, RouteTable, RouteRoom);
     END_IF;
   END_METHOD
   METHOD PROTECTED UseTheme : BOOL
@@ -298,27 +415,40 @@ FUNCTION_BLOCK HmiScreen
     RunHide := OnHide();
   END_METHOD
   METHOD INTERNAL RunInput : BOOL
-    VAR i : INT; END_VAR
-    FOR i := Count - 1 TO 0 BY -1 DO
-      Items[i]^.HandlePopup();
-    END_FOR;
-    FOR i := Count - 1 TO 0 BY -1 DO
-      Items[i]^.HandleInput();
-    END_FOR;
+    VAR e : POINTER TO HmiElement; END_VAR
+    e := LastItem;
+    WHILE e <> 0 DO
+      e^.HandlePopup();
+      e := e^.PrevDrawn();
+    END_WHILE;
+    e := LastItem;
+    WHILE e <> 0 DO
+      e^.HandleInput();
+      e := e^.PrevDrawn();
+    END_WHILE;
     RunInput := WriteBack();
   END_METHOD
   METHOD INTERNAL RunDraw : BOOL
-    VAR i : INT; END_VAR
+    VAR e : POINTER TO HmiElement; END_VAR
+    e := FirstItem;
+    WHILE e <> 0 DO
+      e^.Update();
+      e := e^.NextDrawn();
+    END_WHILE;
     Root.Place(0, 0, HMI_ScreenW(), HMI_ScreenH());
     Layout();
     ApplyTheme();
     HMI_Clear(Background);
-    FOR i := 0 TO Count - 1 DO
-      Items[i]^.Render();
-    END_FOR;
-    FOR i := 0 TO Count - 1 DO
-      Items[i]^.RenderPopup();
-    END_FOR;
+    e := FirstItem;
+    WHILE e <> 0 DO
+      e^.Render();
+      e := e^.NextDrawn();
+    END_WHILE;
+    e := FirstItem;
+    WHILE e <> 0 DO
+      e^.RenderPopup();
+      e := e^.NextDrawn();
+    END_WHILE;
     RunDraw := TRUE;
   END_METHOD
 END_FUNCTION_BLOCK

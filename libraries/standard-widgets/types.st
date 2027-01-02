@@ -5,6 +5,10 @@ TYPE HMI_VALIGN : (Top := 0, Middle := 1, Bottom := 2); END_TYPE
 TYPE HMI_FONT : (Regular := 0, Bold := 1); END_TYPE
 (* Connection ports of an element, and the direction a pipe leaves them. *)
 TYPE HMI_PORT : (Top := 0, Right := 1, Bottom := 2, Left := 3); END_TYPE
+(* How a pipe runs between its ports and the points of its shape: with right angles, or straight from one to the next. *)
+TYPE HMI_PIPE_ROUTING : (RightAngle := 0, Straight := 1); END_TYPE
+(* Points as x, y pairs, as a pipe reaches the tables it is given; a table holds only the pairs it needs. *)
+TYPE HMI_PIPE_TABLE : ARRAY[0..1023] OF DINT; END_TYPE
 (* Widget orientation; Auto is a row when wider than tall, a column otherwise. *)
 TYPE HMI_DIRECTION : (Row := 0, Column := 1, Auto := 2); END_TYPE
 (* How a date is written: Long 'Tue 18 Nov 2026', Iso '2026-11-18', DayMonth '18/11/2026', MonthDay '11/18/2026'. *)

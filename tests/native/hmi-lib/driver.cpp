@@ -35,7 +35,9 @@ enum : int32_t {
     kPlant = 21, kPump = 27, kValve = 28,
     kBack = 36, kHome = 37,
     kToggle = 77, kJog = 78, kRinse = 82, kRecipes = 84, kBatcher = 85,
-    kProbeFirst = 110, kPopupPick = 122,
+    kProbeFirst = 110, kPopupPick = 122, kFreeNear = 125, kFreeLastDot = 211, kFreeSmall = 212, kFreeBig = 213,
+    /* Parts of widgets are numbered from 2^20 in the order the screen takes them: Small's three, then Big's. */
+    kFreeSmallLight = 1048578, kFreeBigGo = 1048580, kFreeBigLight = 1048581,
 };
 
 uint64_t fnv(const uint8_t *p, size_t n) {
@@ -621,5 +623,41 @@ int main(int argc, char **argv) {
     frame("popup_dialog_closed");
     std::printf("popup_dialog open=%d result=%d answers=%d\n", (int)strucpp::POPOPEN.get(), (int)strucpp::POPRESULT.get(),
                 (int)strucpp::POPANSWERS.get());
+
+    /* A diagram with no design size never scales: a child far outside the room leaves the others where they were. */
+    show(19);
+    frame("free_0");
+    for (int far = 0; far < 2; far++) {
+        int32_t x, y, w, h;
+        strucpp::FREEFAR.set(far != 0);
+        frame(far ? "free_far" : "free_near", true);
+        rect_of(kFreeNear, &x, &y, &w, &h);
+        std::printf("free far=%d near x=%d y=%d w=%d h=%d\n", far, (int)x, (int)y, (int)w, (int)h);
+        rect_of(kFreeLastDot, &x, &y, &w, &h);
+        std::printf("free far=%d child 80 of a stack x=%d y=%d w=%d h=%d\n", far, (int)x, (int)y, (int)w, (int)h);
+    }
+    /* A widget made of widgets draws its parts at the scale of its box: 1 at its own size, 2 in a 240 x 100 box,
+       where the 200 wide drawing is centred. Its button is tapped through the widget and its lamp follows. */
+    {
+        int32_t x, y, w, h;
+        const int32_t ids[] = {kFreeSmall, kFreeSmallLight, kFreeBig, kFreeBigGo, kFreeBigLight};
+        const char *names[] = {"small", "small.light", "big", "big.go", "big.light"};
+        for (int i = 0; i < 5; i++) {
+            rect_of(ids[i], &x, &y, &w, &h);
+            std::printf("twin %s x=%d y=%d w=%d h=%d\n", names[i], (int)x, (int)y, (int)w, (int)h);
+        }
+        tap("twin_tap", kFreeBigGo);
+        frame("twin_on", true);
+        std::printf("twin hits=%d on=%d\n", (int)strucpp::TWINHITS.get(), (int)strucpp::TWINON.get());        /* The screen disables the widget on the hit: its button still drops Clicked, so one tap is one hit, and a
+           tap on the disabled widget's button is none. An element attached twice was refused. */
+        strucpp::TWINLOCK.set(true);
+        tap("twin_lock", kFreeBigGo);
+        frame("twin_locked", true);
+        frame("twin_locked_2");
+        tap("twin_dead", kFreeBigGo);
+        frame("twin_dead_after");
+        std::printf("twin locked hits=%d twice_refused=%d\n", (int)strucpp::TWINHITS.get(),
+                    (int)strucpp::TWICEREFUSED.get());
+    }
     return 0;
 }

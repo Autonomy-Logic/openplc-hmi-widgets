@@ -12,6 +12,11 @@ VAR_GLOBAL
   Latch, Jog, Rinse : BOOL;
   Mode, Recipe : INT := 1;
   Hoa : INT;
+  TwinOn : BOOL;
+  TwinHits : DINT;
+  (* The screen disables Big when its button is hit; Near is attached a second time. *)
+  TwinLock : BOOL;
+  TwiceRefused : BOOL;
   Batch : REAL := 250.0;
   Dial : REAL := 40.0;
 END_VAR
@@ -780,6 +785,7 @@ VAR_GLOBAL
   ProbeText : STRING(64) := 'OK';
   KSlider, KMulti, KReadout, KInstrument, KLabel, KButton, KLamp : DINT;
   PopOpen : BOOL;
+  FreeFar : BOOL;
   PopPick, PopResult : INT;
   PopAnswers : DINT;
 END_VAR
@@ -875,6 +881,91 @@ FUNCTION_BLOCK PopupScreen EXTENDS HmiScreen
   Pick.Value := PopPick;
 END_FUNCTION_BLOCK
 
+(* A widget made of widgets, as the HMI build completes one: a frame, a lamp that follows On and a button. *)
+FUNCTION_BLOCK Twin EXTENDS HmiComposite
+  VAR_INPUT
+    On : BOOL;
+  END_VAR
+  VAR_OUTPUT
+    Hit : BOOL;
+  END_VAR
+  VAR
+    Back : HmiRect := (X := 0, Y := 0, PrefWidth := 100, PrefHeight := 50);
+    Go : HmiButton := (Text := 'Go', X := 5, Y := 10, PrefWidth := 50, PrefHeight := 30);
+    Light : HmiLamp := (X := 60, Y := 10, PrefWidth := 30, PrefHeight := 30);
+  END_VAR
+  METHOD PROTECTED OVERRIDE Build : BOOL
+    AddPart(ADR(Back));
+    AddPart(ADR(Go));
+    AddPart(ADR(Light));
+    Build := TRUE;
+  END_METHOD
+  METHOD PROTECTED OVERRIDE Run : BOOL
+    Light.Value := On;
+    Hit := Go.Clicked;
+    Run := TRUE;
+  END_METHOD
+END_FUNCTION_BLOCK
+
+(* Page 19: a diagram with no design size. Its children keep their place and size when one far away appears. A stack
+   in it holds 80 children, each laid out. Two widgets made of widgets: one at its own size, one twice as large and
+   less wide than its drawing asks, so its parts are drawn at twice their size and centred. *)
+FUNCTION_BLOCK FreeScreen EXTENDS HmiScreen
+  VAR
+    Plant : HmiDiagram := (Border := COLOR.Border, AutoSize := TRUE);
+    Near : HmiButton := (Text := 'Near', X := 40, Y := 30, PrefWidth := 100, PrefHeight := 40);
+    Far : HmiButton := (Text := 'Far', X := 2000, Y := 1200, PrefWidth := 100, PrefHeight := 40);
+    A : HmiVessel := (X := 40, Y := 120, PrefWidth := 60, PrefHeight := 90);
+    B : HmiVessel := (X := 340, Y := 120, PrefWidth := 60, PrefHeight := 90);
+    (* A shape of 10 points from the build's tables, joined straight; one of 3 points read from Path, with right angles. *)
+    Wave : HmiPipe := (Source := 'A', SourcePort := HMI_PORT#Right, Target := 'B', TargetPort := HMI_PORT#Left,
+      Routing := HMI_PIPE_ROUTING#Straight, Points := 10, Value := TRUE, Animate := TRUE);
+    Under : HmiPipe := (Source := 'A', SourcePort := HMI_PORT#Bottom, Target := 'B', TargetPort := HMI_PORT#Bottom,
+      Path := '70,250;200,280;370,250');
+    WaveShape : ARRAY[0..19] OF DINT := [120, 150, 140, 130, 160, 170, 180, 130, 200, 170, 220, 130, 240, 170, 260, 130,
+      280, 170, 320, 165];
+    WaveRoute : ARRAY[0..23] OF DINT;
+    Many : HmiVerticalStack := (X := 40, Y := 300, PrefWidth := 720, PrefHeight := 12, Gap := 1);
+    Dot : ARRAY[0..79] OF HmiRect;
+    Small : Twin := (X := 170, Y := 185);
+    Big : Twin := (X := 160, Y := 20, PrefWidth := 240, PrefHeight := 100);
+    Bend : HmiArc := (X := 20, Y := 150, PrefWidth := 60, PrefHeight := 60, StartAngle := 180, EndAngle := 270);
+  END_VAR
+  METHOD PROTECTED OVERRIDE Build : BOOL
+    VAR i : INT; END_VAR
+    Attach(ADR(Plant), 0);
+    Attach(ADR(Near), ADR(Plant));
+    TwiceRefused := NOT Attach(ADR(Near), ADR(Plant));
+    Attach(ADR(Far), ADR(Plant));
+    Attach(ADR(A), ADR(Plant));
+    Attach(ADR(B), ADR(Plant));
+    Attach(ADR(Wave), ADR(Plant));
+    Attach(ADR(Under), ADR(Plant));
+    Connect(ADR(Wave), ADR(A), ADR(B), 0);
+    PipeTables(ADR(Wave), ADR(WaveShape), 10, 10, ADR(WaveRoute), 12);
+    Connect(ADR(Under), ADR(A), ADR(B), ADR(Wave));
+    Attach(ADR(Many), ADR(Plant));
+    FOR i := 0 TO 79 DO
+      Dot[i].AutoSize := TRUE;
+      Attach(ADR(Dot[i]), ADR(Many));
+    END_FOR;
+    Attach(ADR(Small), ADR(Plant));
+    Attach(ADR(Big), ADR(Plant));
+    Attach(ADR(Bend), ADR(Plant));
+    Build := TRUE;
+  END_METHOD
+  Far.Visible := FreeFar;
+  IF Big.Hit THEN
+    TwinHits := TwinHits + 1;
+    TwinOn := NOT TwinOn;
+    IF TwinLock THEN
+      Big.Enabled := FALSE;
+    END_IF;
+  END_IF;
+  Small.On := TwinOn;
+  Big.On := TwinOn;
+END_FUNCTION_BLOCK
+
 PROGRAM HmiMain
   VAR
     S0 : DisplayScreen;
@@ -896,6 +987,7 @@ PROGRAM HmiMain
     S16 : DialogScreen;
     S17 : ScaleScreen;
     S18 : PopupScreen;
+    S19 : FreeScreen;
     Rt : HmiRuntime;
     Started : BOOL;
   END_VAR
@@ -921,6 +1013,7 @@ PROGRAM HmiMain
     Rt.AddScreen(ADR(S16));
     Rt.AddScreen(ADR(S17));
     Rt.AddScreen(ADR(S18));
+    Rt.AddScreen(ADR(S19));
     Rt.SetStart(0);
     Started := TRUE;
   END_IF;
@@ -944,6 +1037,7 @@ PROGRAM HmiMain
     16: S16();
     17: S17();
     18: S18();
+    19: S19();
   END_CASE;
   Rt.EndFrame();
   IF GoHome THEN
